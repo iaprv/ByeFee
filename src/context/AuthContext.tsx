@@ -182,7 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await authMod.updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
       }
       await authMod.sendEmailVerification(cred.user);
-      setUser({ ...cred.user } as User);
+      setUser(cred.user);
     },
     []
   );

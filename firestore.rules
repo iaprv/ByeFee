@@ -22,6 +22,9 @@ service cloud.firestore {
     function isOptionalIsoDate(d) {
       return d is string && (d.size() == 0 || isIsoDate(d));
     }
+    function isOptionalMonthKey(m) {
+      return m is string && (m.size() == 0 || (m.size() == 7 && m.matches('^\\d{4}-(0[1-9]|1[0-2])$')));
+    }
 
     // Entity validation blueprints
     function isValidUserProfile(data, userId) {
@@ -60,10 +63,6 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isOptionalMonthKey(m) {
-      return m is string && (m.size() == 0 || (m.size() == 7 && m.matches('^\\d{4}-(0[1-9]|1[0-2])$')));
-    }
-
     function isValidSubscription(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'name', 'category', 'amount', 'billingCycle', 'nextRenewalDate',
@@ -72,8 +71,9 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'name', 'category', 'amount', 'billingCycle', 'nextRenewalDate',
-          'status', 'trial', 'payVia', 'plan', 'cancelledOn', 'paymentMethod', 'vendorUrl',
+          'ownerId', 'name', 'category', 'amount', 'billingCycle', 'billingIntervalMonths',
+          'nextRenewalDate', 'status', 'trial', 'payVia', 'paymentRail', 'upiApp', 'mandateRef',
+          'upiCapType', 'mandateValidUntil', 'plan', 'cancelledOn', 'paymentMethod', 'vendorUrl',
           'cancelSteps', 'notes', 'proofRef', 'proofDate', 'proofNote', 'reminderDaysBefore',
           'previousAmount', 'priceChangedOn', 'lastUsedCheckMonth', 'lastUsedAnswer',
           'createdAt', 'updatedAt'
@@ -82,11 +82,17 @@ service cloud.firestore {
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && data.category in ['Streaming', 'Software', 'Cloud', 'Music', 'Fitness', 'News', 'Shopping', 'Utilities', 'Other']
         && data.amount is number && data.amount > 0 && data.amount <= 100000
-        && data.billingCycle in ['weekly', 'monthly', 'quarterly', 'yearly']
+        && data.billingCycle in ['weekly', 'monthly', 'quarterly', 'half_yearly', 'yearly']
+        && (!('billingIntervalMonths' in data) || (data.billingIntervalMonths is number && data.billingIntervalMonths >= 1 && data.billingIntervalMonths <= 12))
         && isIsoDate(data.nextRenewalDate)
         && data.status in ['active', 'paused', 'cancelled']
         && data.trial is bool
         && data.payVia in ['UPI AutoPay', 'Card', 'Google Play', 'Apple App Store', 'Other']
+        && (!('paymentRail' in data) || data.paymentRail in ['UPI AutoPay', 'Card e-mandate', 'Google Play', 'Apple Subscriptions', 'Netbanking SI', 'Direct Billing'])
+        && (!('upiApp' in data) || data.upiApp in ['PhonePe', 'GPay', 'Paytm', 'BHIM', 'Other'])
+        && (!('mandateRef' in data) || (data.mandateRef is string && data.mandateRef.size() <= 80))
+        && (!('upiCapType' in data) || data.upiCapType in ['fixed', 'variable'])
+        && (!('mandateValidUntil' in data) || isOptionalIsoDate(data.mandateValidUntil))
         && data.plan in ['keep', 'cancel']
         && data.cancelledOn is string && data.cancelledOn.size() <= 40
         && data.paymentMethod is string && data.paymentMethod.size() <= 60
@@ -190,10 +196,11 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
-            // Action: Edit full details
+            // Action: Edit full details (including payment rail, custom interval, and optional UPI fields)
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'category', 'amount', 'billingCycle', 'nextRenewalDate',
-              'trial', 'payVia', 'plan', 'paymentMethod', 'vendorUrl',
+              'name', 'category', 'amount', 'billingCycle', 'billingIntervalMonths',
+              'nextRenewalDate', 'trial', 'payVia', 'paymentRail', 'upiApp', 'mandateRef',
+              'upiCapType', 'mandateValidUntil', 'plan', 'paymentMethod', 'vendorUrl',
               'cancelSteps', 'notes', 'reminderDaysBefore', 'updatedAt'
             ])
             // Action: Update price only (price memory + price rise alert)

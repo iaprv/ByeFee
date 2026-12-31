@@ -72,7 +72,8 @@ interface SilkBackgroundProps {
  * per unit of `t = time * 0.3` wrap seamlessly after 40π.
  */
 const SILK_PERIOD = (40 * Math.PI) / 0.3;
-const FRAME_INTERVAL_MS = 1000 / 60;
+const FRAME_INTERVAL_MS = 1000 / 30;
+const SCROLL_IDLE_MS = 140;
 
 const VERTEX_SHADER = `
 attribute vec2 a_pos;
@@ -84,7 +85,7 @@ void main() {
 // Samples the fold height field three times to construct a surface normal,
 // then shades with Blinn-Phong so the sheen rides the crests facing the light.
 const FRAGMENT_SHADER = `
-precision highp float;
+precision mediump float;
 
 uniform vec2 u_resolution;
 uniform float u_time;
@@ -331,9 +332,11 @@ export function SilkBackground({
     let lastRender = 0;
     let rafId: number | null = null;
     let disposed = false;
+    let isScrolling = false;
+    let scrollIdleTimer: number | null = null;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = Math.min(window.devicePixelRatio || 1, 0.75);
       const width = Math.max(1, Math.floor(window.innerWidth * dpr));
       const height = Math.max(1, Math.floor(window.innerHeight * dpr));
       if (canvas.width !== width || canvas.height !== height) {
@@ -401,7 +404,7 @@ export function SilkBackground({
 
     const tick = (now: number) => {
       rafId = null;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || isScrolling) return;
       if (now - lastRender >= FRAME_INTERVAL_MS - 1) {
         lastRender = now;
         drawFrame(now);
@@ -412,7 +415,7 @@ export function SilkBackground({
     };
 
     const ensureLoop = () => {
-      if (disposed || document.hidden || rafId !== null) return;
+      if (disposed || document.hidden || isScrolling || rafId !== null) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
@@ -468,11 +471,31 @@ export function SilkBackground({
       ensureLoop();
     };
 
+    const onScroll = () => {
+      if (!isScrolling) {
+        isScrolling = true;
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+      if (scrollIdleTimer !== null) {
+        window.clearTimeout(scrollIdleTimer);
+      }
+      scrollIdleTimer = window.setTimeout(() => {
+        scrollIdleTimer = null;
+        isScrolling = false;
+        lastTime = performance.now();
+        ensureLoop();
+      }, SCROLL_IDLE_MS);
+    };
+
     resize();
     drawFrame(performance.now());
     ensureLoop();
 
     window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
     reduceMotionQuery.addEventListener('change', onReduceMotionChange);
     if (tiltLight) {
@@ -484,7 +507,9 @@ export function SilkBackground({
       disposed = true;
       wakeLoopRef.current = null;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (scrollIdleTimer !== null) window.clearTimeout(scrollIdleTimer);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       reduceMotionQuery.removeEventListener('change', onReduceMotionChange);
       if (tiltLight) {

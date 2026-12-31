@@ -69,9 +69,9 @@ const lastEdgesByBar = new Map<string, SegRect>();
 
 // Unified smooth glide curve shared identically by the lens pill edges and active-text clip mask
 // so text and lens remain 100% locked together with zero flicker or overshoot jitter.
-const GLIDE_EASE = '260ms cubic-bezier(0.22, 1, 0.36, 1)';
-const REBOUND_EASE = '320ms cubic-bezier(0.22, 1, 0.36, 1)';
-const REDUCED_EASE = '140ms ease-out';
+const GLIDE_EASE = '210ms cubic-bezier(0.22, 1, 0.36, 1)';
+const REBOUND_EASE = '260ms cubic-bezier(0.22, 1, 0.36, 1)';
+const REDUCED_EASE = '120ms ease-out';
 
 const VARIANT_STYLES: Record<
   GlassSegmentsVariant,
@@ -301,16 +301,16 @@ export function GlassSegments({
         pill.style.transition = 'none';
         if (mask) mask.style.transition = 'none';
       } else if (mode === 'drag') {
-        pill.style.transition = 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 160ms ease';
-        if (mask) mask.style.transition = 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease';
+        pill.style.transition = 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease';
+        if (mask) mask.style.transition = 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 100ms ease';
       } else if (reducedMotion) {
-        pill.style.transition = `left ${REDUCED_EASE}, right ${REDUCED_EASE}, opacity 140ms ease`;
-        if (mask) mask.style.transition = `clip-path ${REDUCED_EASE}, opacity 140ms ease`;
+        pill.style.transition = `left ${REDUCED_EASE}, right ${REDUCED_EASE}, opacity 120ms ease`;
+        if (mask) mask.style.transition = `clip-path ${REDUCED_EASE}, opacity 120ms ease`;
       } else {
         const ease = mode === 'rebound' ? REBOUND_EASE : GLIDE_EASE;
-        pill.style.transition = `left ${ease}, right ${ease}, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, background-color 160ms ease, opacity 140ms ease`;
+        pill.style.transition = `left ${ease}, right ${ease}, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, opacity 120ms ease`;
         if (mask) {
-          mask.style.transition = `clip-path ${ease}, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease`;
+          mask.style.transition = `clip-path ${ease}, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease`;
         }
       }
 
@@ -570,10 +570,10 @@ export function GlassSegments({
       setDragging(false);
       e.currentTarget.releasePointerCapture?.(e.pointerId);
 
-      // Clear click suppression on the next tick so subsequent normal clicks are never blocked.
+      // Clear click suppression immediately after the drag finishes so rapid clicks never drop.
       window.setTimeout(() => {
         suppressClickRef.current = false;
-      }, 60);
+      }, 0);
 
       const track = trackRef.current;
       if (!track) return;

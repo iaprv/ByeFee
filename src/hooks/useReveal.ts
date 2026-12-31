@@ -22,7 +22,7 @@ export function useReveal<T extends HTMLElement = HTMLDivElement>(threshold = 0.
           observer.disconnect();
         }
       },
-      { threshold, rootMargin: '0px 0px -40px 0px' }
+      { threshold: Math.min(threshold, 0.08), rootMargin: '0px 0px 40px 0px' }
     );
     observer.observe(el);
     return () => observer.disconnect();

@@ -384,24 +384,35 @@ export async function createSubscription(
     proofNote?: string;
   }
 ): Promise<string> {
-  // Enforce the 100-subscription cap so new entries can never silently exceed what loads.
+  // Enforce the 100-subscription cap using an aggregate count query to minimize read quota.
   const countPath = `users/${uid}/subscriptions`;
   const { db, fs } = await loadFirestore();
   let existingCount = 0;
   try {
-    const existingSnap = await fs.getDocs(
-      fs.query(
-        fs.collection(db, 'users', uid, 'subscriptions'),
-        fs.where('ownerId', '==', uid),
-        fs.limit(MAX_SUBSCRIPTIONS)
-      )
+    const countQuery = fs.query(
+      fs.collection(db, 'users', uid, 'subscriptions'),
+      fs.where('ownerId', '==', uid)
     );
-    existingCount = existingSnap.size;
+    if (typeof fs.getCountFromServer === 'function') {
+      const countSnap = await fs.getCountFromServer(countQuery);
+      existingCount = countSnap.data().count;
+    } else {
+      const existingSnap = await fs.getDocs(fs.query(countQuery, fs.limit(MAX_SUBSCRIPTIONS)));
+      existingCount = existingSnap.size;
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, countPath);
   }
   if (existingCount >= MAX_SUBSCRIPTIONS) {
     throw new Error(MAX_SUBSCRIPTIONS_MESSAGE);
+  }
+
+  const cleanName = sanitizeText(input.name, 80);
+  if (!cleanName) {
+    throw new Error('Please enter a valid subscription name.');
+  }
+  if (!isValidIsoDate(input.nextRenewalDate)) {
+    throw new Error('Please choose a valid renewal or trial end date (YYYY-MM-DD).');
   }
 
   const subId = makeId('sub');
@@ -420,8 +431,8 @@ export async function createSubscription(
 
   const payload: Record<string, unknown> = {
     ownerId: uid,
-    name: sanitizeText(input.name, 80),
-    category: input.category ?? inferCategory(input.name),
+    name: cleanName,
+    category: input.category ?? inferCategory(cleanName),
     amount: cleanAmount,
     billingCycle: input.billingCycle,
     nextRenewalDate: input.nextRenewalDate,
@@ -569,6 +580,12 @@ export async function updateSubscriptionDetails(
 ): Promise<void> {
   const path = `users/${uid}/subscriptions/${subId}`;
   const cleanName = sanitizeText(input.name, 80);
+  if (!cleanName) {
+    throw new Error('Please enter a valid subscription name.');
+  }
+  if (!isValidIsoDate(input.nextRenewalDate)) {
+    throw new Error('Please choose a valid renewal or trial end date (YYYY-MM-DD).');
+  }
   const rail: PaymentRail = input.paymentRail ?? payViaToPaymentRail(input.payVia);
 
   try {
@@ -882,6 +899,19 @@ export async function createSupportTicket(
     contactEmail: string;
   }
 ): Promise<string> {
+  const cleanSubject = sanitizeText(input.subject, 120);
+  const cleanMessage = sanitizeText(input.message, 2000);
+  const cleanEmail = sanitizeText(input.contactEmail, 160);
+  if (cleanSubject.length < 3) {
+    throw new Error('Subject must be at least 3 characters.');
+  }
+  if (cleanMessage.length < 10) {
+    throw new Error('Message must be at least 10 characters.');
+  }
+  if (cleanEmail.length < 3) {
+    throw new Error('Please enter a valid contact email address.');
+  }
+
   const ticketId = makeId('tkt');
   const path = `supportTickets/${ticketId}`;
   try {
@@ -889,9 +919,9 @@ export async function createSupportTicket(
     await fs.setDoc(fs.doc(db, 'supportTickets', ticketId), {
       ownerId: uid,
       type: input.type,
-      subject: sanitizeText(input.subject, 120),
-      message: sanitizeText(input.message, 2000),
-      contactEmail: sanitizeText(input.contactEmail, 160),
+      subject: cleanSubject,
+      message: cleanMessage,
+      contactEmail: cleanEmail,
       status: 'open',
       createdAt: fs.serverTimestamp(),
     });

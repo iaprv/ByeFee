@@ -150,7 +150,11 @@
         },
         "billingCycle": {
           "type": "string",
-          "enum": ["weekly", "monthly", "quarterly", "yearly"]
+          "enum": ["weekly", "monthly", "quarterly", "half_yearly", "yearly"]
+        },
+        "billingIntervalMonths": {
+          "type": "number",
+          "description": "Custom billing interval in months (1 to 12) for non-weekly plans."
         },
         "nextRenewalDate": {
           "type": "string",
@@ -174,6 +178,34 @@
             "Apple App Store",
             "Other"
           ]
+        },
+        "paymentRail": {
+          "type": "string",
+          "enum": [
+            "UPI AutoPay",
+            "Card e-mandate",
+            "Google Play",
+            "Apple Subscriptions",
+            "Netbanking SI",
+            "Direct Billing"
+          ]
+        },
+        "upiApp": {
+          "type": "string",
+          "enum": ["PhonePe", "GPay", "Paytm", "BHIM", "Other"]
+        },
+        "mandateRef": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "upiCapType": {
+          "type": "string",
+          "enum": ["fixed", "variable"]
+        },
+        "mandateValidUntil": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
         },
         "plan": {
           "type": "string",
@@ -214,6 +246,21 @@
         "reminderDaysBefore": {
           "type": "number",
           "enum": [0, 1, 3, 7, 14]
+        },
+        "previousAmount": {
+          "type": "number"
+        },
+        "priceChangedOn": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "lastUsedCheckMonth": {
+          "type": "string",
+          "maxLength": 7
+        },
+        "lastUsedAnswer": {
+          "type": "string",
+          "enum": ["", "yes", "no"]
         },
         "createdAt": {
           "type": "string",

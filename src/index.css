@@ -311,16 +311,14 @@ html[data-theme='dark'] .accent-blue-ring {
 /* Frosted-glass top navbar */
 .liquid-glass-nav {
   background-color: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(0, 0, 0, 0.09);
   box-shadow: 0 8px 28px -18px rgba(0, 0, 0, 0.16);
   transform: translateZ(0);
-  will-change: transform;
   transition:
-    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .liquid-glass-nav[data-scrolled='true'] {
@@ -350,10 +348,9 @@ html[data-theme='dark'] .liquid-glass-nav[data-scrolled='true'] {
   border-radius: 20px;
   box-shadow: 0 12px 28px -22px rgba(0, 0, 0, 0.14);
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .liquid-glass-card:hover,
@@ -427,10 +424,10 @@ html[data-theme='dark'] .apple-tile:hover {
   font-weight: 500;
   box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.45);
   transition:
-    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    opacity 0.16s ease;
+    transform 0.11s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    opacity 0.12s ease;
 }
 
 .liquid-glass-cta,
@@ -446,7 +443,7 @@ html[data-theme='dark'] .apple-tile:hover {
 }
 
 .liquid-glass-cta:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 html[data-theme='dark'] .liquid-glass-cta {
@@ -474,10 +471,10 @@ html[data-theme='dark'] .liquid-glass-cta:hover {
   border: 1px solid rgba(0, 0, 0, 0.16);
   color: #000000;
   transition:
-    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    opacity 0.16s ease;
+    transform 0.11s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    opacity 0.12s ease;
 }
 
 .liquid-glass-btn-subtle:hover {
@@ -487,7 +484,7 @@ html[data-theme='dark'] .liquid-glass-cta:hover {
 }
 
 .liquid-glass-btn-subtle:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 html[data-theme='dark'] .liquid-glass-btn-subtle {
@@ -566,22 +563,20 @@ html[data-theme='dark'] .metallic-input:focus {
 /* Scroll reveal choreography */
 .reveal {
   opacity: 0;
-  transform: translate3d(0, 12px, 0);
+  transform: translate3d(0, 10px, 0);
   transition:
-    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  will-change: auto;
 }
 
 .liquid-glass-card.reveal {
-  transition: opacity .32s cubic-bezier(.22,1,.36,1), transform .38s cubic-bezier(.22,1,.36,1), background-color .2s, border-color .2s, box-shadow .22s;
-  transition-delay: var(--d, 0s), var(--d, 0s), 0s, 0s, 0s;
+  transition: opacity .22s cubic-bezier(.22,1,.36,1), transform .26s cubic-bezier(.22,1,.36,1), background-color .15s, border-color .15s;
+  transition-delay: var(--d, 0s), var(--d, 0s), 0s, 0s;
 }
 .reveal-delay-1 { --d: .03s; }
 .reveal-delay-2 { --d: .06s; }
@@ -641,13 +636,13 @@ footer {
 }
 
 .page-stage[data-stage='exit'] {
-  animation: pageExit 0.18s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: pageExit 0.11s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   pointer-events: none;
   will-change: opacity, transform;
 }
 
 .page-stage[data-stage='enter'] {
-  animation: pageEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: opacity, transform;
 }
 

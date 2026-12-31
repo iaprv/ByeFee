@@ -22,7 +22,7 @@ const AddSubscriptionModal = lazy(() =>
 );
 
 const HOME_ANCHORS = new Set(['home', 'features', 'company', 'calendar', 'pricing']);
-const PAGE_EXIT_MS = 180;
+const PAGE_EXIT_MS = 110;
 const SCROLL_STATE_KEY = '__bfEntryId';
 
 type PageKey = 'home' | LazyPageKey;
