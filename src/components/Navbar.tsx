@@ -20,17 +20,33 @@ const NAV_LINKS: GlassSegmentItem[] = [
 function resolveActiveNavIndex(): number {
   if (typeof window === 'undefined') return 0;
   const hash = window.location.hash || '';
-  if (!hash || hash === '#' || hash === '#home' || hash === '#/home') return 0;
-  if (hash === '#company' || hash === '#features') return 1;
-  if (hash === '#calendar' || hash.startsWith('#/calendar')) return 2;
-  if (hash === '#pricing') return 3;
-  if (hash.startsWith('#/guides')) return 4;
-  if (hash.startsWith('#/about')) return 5;
+  const path = window.location.pathname || '';
+  if (hash && hash !== '#') {
+    if (hash === '#home' || hash === '#/home') return 0;
+    if (hash === '#company' || hash === '#features') return 1;
+    if (hash === '#calendar' || hash.startsWith('#/calendar')) return 2;
+    if (hash === '#pricing') return 3;
+    if (hash.startsWith('#/guides')) return 4;
+    if (hash.startsWith('#/about')) return 5;
+    if (
+      hash.startsWith('#/dashboard') ||
+      hash.startsWith('#/sub/') ||
+      hash.startsWith('#/reminders') ||
+      hash.startsWith('#/profile')
+    ) {
+      return 6;
+    }
+    return -1;
+  }
+  if (!path || path === '/' || path === '/index.html') return 0;
+  if (path.startsWith('/calendar')) return 2;
+  if (path.startsWith('/guides')) return 4;
+  if (path.startsWith('/about')) return 5;
   if (
-    hash.startsWith('#/dashboard') ||
-    hash.startsWith('#/sub/') ||
-    hash.startsWith('#/reminders') ||
-    hash.startsWith('#/profile')
+    path.startsWith('/dashboard') ||
+    path.startsWith('/sub/') ||
+    path.startsWith('/reminders') ||
+    path.startsWith('/profile')
   ) {
     return 6;
   }

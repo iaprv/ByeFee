@@ -471,14 +471,14 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
         <div className="liquid-glass-card rounded-[20px] p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[14px] font-semibold text-black">
-              Saved automatically on this device
+              Saved on this device
             </p>
             <p className="text-[12.5px] text-black/70 mt-0.5">
-              Sign in whenever you want your list synced automatically across your phone and laptop.
+              Without signing in, your list stays only on this device. Clearing browser data will delete it.
             </p>
           </div>
           <a href="#/profile" className={BTN_SUBTLE}>
-            Sync &amp; settings
+            Settings &amp; sign in
           </a>
         </div>
       )}

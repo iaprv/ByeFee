@@ -753,39 +753,39 @@ export function validateAndParseBackupJson(rawText: string): ValidatedBackupPayl
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    throw new Error('This file is not valid JSON.');
+    throw new Error('This file could not be read. Please choose a ByeFee backup file.');
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Backup JSON must be an object.');
+    throw new Error('This file is not a valid ByeFee backup.');
   }
 
   const obj = parsed as Record<string, unknown>;
   if (!Array.isArray(obj.subscriptions)) {
-    throw new Error('Invalid backup format: missing "subscriptions" array.');
+    throw new Error('No saved subscriptions were found in this file.');
   }
   if (obj.subscriptions.length > LOCAL_MAX_SUBSCRIPTIONS) {
-    throw new Error(`Backup contains more than ${LOCAL_MAX_SUBSCRIPTIONS} subscriptions.`);
+    throw new Error(`This backup has more than ${LOCAL_MAX_SUBSCRIPTIONS} subscriptions.`);
   }
 
   const subscriptions: ValidatedBackupPayload['subscriptions'] = [];
   for (let i = 0; i < obj.subscriptions.length; i++) {
     const rawItem = obj.subscriptions[i];
     if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
-      throw new Error(`Subscription entry #${i + 1} is invalid.`);
+      throw new Error(`Entry #${i + 1} in this file could not be read.`);
     }
     const item = rawItem as Record<string, unknown>;
     const rawName = typeof item.name === 'string' ? item.name.trim() : '';
     if (!rawName) {
-      throw new Error(`Subscription entry #${i + 1} is missing a valid name.`);
+      throw new Error(`Entry #${i + 1} is missing an app name.`);
     }
     const rawAmount = Number(item.amount);
     if (!Number.isFinite(rawAmount) || rawAmount <= 0 || rawAmount > 100000) {
-      throw new Error(`Subscription "${rawName}" has an invalid amount.`);
+      throw new Error(`"${rawName}" has an invalid price.`);
     }
     const rawDate = typeof item.nextRenewalDate === 'string' ? item.nextRenewalDate : '';
     if (!isValidIsoDate(rawDate)) {
-      throw new Error(`Subscription "${rawName}" has an invalid nextRenewalDate (expected YYYY-MM-DD).`);
+      throw new Error(`"${rawName}" has an invalid payment date.`);
     }
 
     const id =
@@ -869,3 +869,51 @@ export function importValidatedBackupToLocal(payload: ValidatedBackupPayload): n
   writeStore(store);
   return store.subscriptions.length;
 }
+
+export function mergeValidatedBackupToLocal(payload: ValidatedBackupPayload): {
+  added: number;
+  skipped: number;
+} {
+  const store = readStore();
+  if (payload.profile && !store.profile.displayName && payload.profile.displayName) {
+    store.profile.displayName = payload.profile.displayName;
+  }
+  const existingIds = new Set(store.subscriptions.map((s) => s.id));
+  const existingKeys = new Set(
+    store.subscriptions.map((s) =>
+      [s.name.trim().toLowerCase(), Math.round(Number(s.amount) * 100), s.billingCycle, s.nextRenewalDate].join('|')
+    )
+  );
+
+  let added = 0;
+  let skipped = 0;
+  for (const entry of payload.subscriptions) {
+    if (store.subscriptions.length >= LOCAL_MAX_SUBSCRIPTIONS) {
+      skipped += 1;
+      continue;
+    }
+    const key = [
+      entry.name.trim().toLowerCase(),
+      Math.round(Number(entry.amount) * 100),
+      entry.billingCycle,
+      entry.nextRenewalDate,
+    ].join('|');
+    if (existingIds.has(entry.id) || existingKeys.has(key)) {
+      skipped += 1;
+      continue;
+    }
+    const subId = existingIds.has(entry.id) ? makeLocalId('sub') : entry.id;
+    const { events, ...sub } = entry;
+    store.subscriptions.push({ ...sub, id: subId, ownerId: LOCAL_UID });
+    if (events.length > 0) {
+      store.events[subId] = events.map((ev) => ({ ...ev, subId, ownerId: LOCAL_UID }));
+    }
+    existingIds.add(subId);
+    existingKeys.add(key);
+    added += 1;
+  }
+  store.subscriptions.sort((a, b) => a.nextRenewalDate.localeCompare(b.nextRenewalDate));
+  writeStore(store);
+  return { added, skipped };
+}
+

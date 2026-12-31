@@ -50,11 +50,11 @@ function friendlyAuthError(err: unknown): string {
     case 'auth/popup-blocked':
       return 'Your browser blocked the sign-in popup. Please allow popups and try again.';
     case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled in Firebase Authentication yet. Please use Google sign-in or enable Email/Password in Firebase Console.';
+      return 'Email sign-in is not turned on right now. Please try signing in with Google instead.';
     case 'auth/unauthorized-domain':
-      return 'This domain is not authorized for Google sign-in yet. Add this site hostname under Firebase Console → Authentication → Settings → Authorized domains.';
+      return 'Sign-in is not set up for this website address yet. Your list still saves safely on this device.';
     default:
-      return (err as { message?: string })?.message || 'Authentication failed. Please try again.';
+      return 'Could not sign in right now. Please try again in a moment.';
   }
 }
 

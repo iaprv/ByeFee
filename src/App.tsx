@@ -665,7 +665,7 @@ function AppContent() {
         <Navbar />
 
         <main className="min-h-[100dvh]">
-          {appSection && <AppSectionTabs active={appSection} />}
+          {appSection && <AppSectionTabs active={appSection} onAdd={() => openAddModal('')} />}
           <div
             key={`${displayedKey}:${retryCount}`}
             className="page-stage"

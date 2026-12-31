@@ -29,13 +29,13 @@ export type GuidePayMethod = PaymentRail;
 export const GUIDE_PAY_METHODS: GuidePayMethod[] = [...PAYMENT_RAILS];
 
 export const MYUPI_NOTE = {
-  title: 'Check your active UPI AutoPay apps',
+  title: 'Check your active UPI automatic payments',
   intro:
-    'If you pay through UPI, you can see and pause all active autopay mandates directly inside your UPI app — no PIN or OTP is ever shared with ByeFee.',
+    'If you pay through UPI, you can see and pause all active automatic payments directly inside your UPI app — no PIN or OTP is ever shared with ByeFee.',
   steps: [
     'Open your UPI app (PhonePe, Google Pay, Paytm, or BHIM).',
-    'Open Autopay or Automatic Payments from your profile or settings.',
-    'Select the app you want to stop and tap Pause or Revoke.',
+    'Open Automatic payments from your profile or settings.',
+    'Select the app you want to stop and tap Pause or Cancel.',
     'Also cancel inside the app itself, and save a screenshot as proof.',
   ],
 };

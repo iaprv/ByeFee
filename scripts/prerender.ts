@@ -128,7 +128,7 @@ function buildGuideDetailHtml(slug: string): { title: string; description: strin
   const guide = CANCEL_GUIDES.find((g) => g.slug === slug);
   if (!guide) return null;
   const title = `How to cancel ${guide.name} — ByeFee`;
-  const description = `Step-by-step guide to cancel ${guide.name} (${guide.category}) on UPI AutoPay, cards, Google Play, Apple, and netbanking.`;
+  const description = `Step-by-step guide to cancel ${guide.name} (${guide.category}) on UPI automatic payments, cards, Google Play, Apple, and netbanking.`;
   const firstMethod = GUIDE_PAY_METHODS[0];
   const steps = guide.stepsByMethod[firstMethod] || [];
   const body = renderShell(`
@@ -167,7 +167,7 @@ function main() {
     replaceMeta(
       baseTemplate,
       'Cancel Guides — ByeFee',
-      'Step-by-step instructions to cancel popular subscriptions and autopays in India.'
+      'Step-by-step instructions to cancel popular subscriptions and automatic payments in India.'
     ),
     buildGuidesIndexHtml()
   );

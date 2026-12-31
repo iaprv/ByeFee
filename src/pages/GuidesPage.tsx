@@ -26,7 +26,7 @@ export function GuidesPage() {
   return (
     <AppShell
       title="Cancel guides"
-      intro="Simple step-by-step guides to cancel subscriptions and autopays across UPI, cards, Google Play, Apple App Store, NetBanking, or the app itself."
+      intro="Simple step-by-step guides to cancel subscriptions and automatic payments across UPI, cards, Google Play, Apple App Store, NetBanking, or the app itself."
     >
       {/* Simple AutoPay Rights Card */}
       <section

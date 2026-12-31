@@ -190,7 +190,7 @@ export function FeaturesSection() {
                 Cancel-by date and exit plan
               </h3>
               <p className="text-[15px] leading-[1.6] text-black">
-                Know the last safe day to leave, with steps for UPI AutoPay, cards, Google Play and the App Store.
+                Know the last safe day to leave, with steps for UPI automatic payments, cards, Google Play and the App Store.
               </p>
             </div>
           </div>

@@ -20,7 +20,7 @@ const BUG_CATEGORIES = [
   'Broken button or link',
   'Wrong date or calculation',
   'Calendar or reminder export',
-  'Screenshot reader (OCR)',
+  'Fill from screenshot',
   'Sign-in or sync issue',
   '3D wallet issue',
   'Other bug',

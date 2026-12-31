@@ -5,6 +5,7 @@ import {
   defaultLocalProfile,
   defaultLocalReminders,
   loadLocalWorkspace,
+  LOCAL_STORE_KEY,
   LOCAL_UID,
   mirrorSyncedWorkspaceToLocal,
 } from '../lib/localDataService';
@@ -336,13 +337,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ensureAuthListener();
       }
     };
+    const onStorageChange = (e: StorageEvent) => {
+      if (e.key !== LOCAL_STORE_KEY && e.key !== null) return;
+      if (!mountedRef.current) return;
+      const local = loadLocalWorkspace();
+      setProfile(local.profile ?? defaultLocalProfile());
+      setReminders(local.reminders ?? defaultLocalReminders());
+      setSubscriptions(local.subscriptions);
+    };
     window.addEventListener('hashchange', onRouteChange);
     window.addEventListener('popstate', onRouteChange);
+    window.addEventListener('storage', onStorageChange);
 
     return () => {
       mountedRef.current = false;
       window.removeEventListener('hashchange', onRouteChange);
       window.removeEventListener('popstate', onRouteChange);
+      window.removeEventListener('storage', onStorageChange);
       authUnsubRef.current?.();
       authUnsubRef.current = null;
       authListenerStartedRef.current = false;

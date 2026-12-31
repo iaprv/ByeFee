@@ -78,7 +78,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const [proofStatus, setProofStatus] = useState('');
   const [localProof, setLocalProof] = useState<DeviceProofRecord | null>(null);
   const [chargeDate, setChargeDate] = useState(getTodayIso());
-  const [transactionRef, setTransactionRef] = useState('');
+  const [transactionRef] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -431,6 +431,21 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       title={sub.name}
       intro={`${formatMoney(sub.amount, currency)} ${cycleLabel} · ${railBadge} · ${status.text}`}
     >
+      <div className="mb-4">
+        <button
+          type="button"
+          onClick={() => {
+            if (window.history.length > 1) {
+              window.history.back();
+            } else {
+              window.location.hash = '#/dashboard';
+            }
+          }}
+          className={BTN_SUBTLE}
+        >
+          ← Back
+        </button>
+      </div>
       {!isLocalMode && <VerifyEmailBanner />}
 
       {trialInfo && (
@@ -507,7 +522,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
           className={BTN_SUBTLE}
           onClick={() => void handleToggleCancel()}
         >
-          {cancelled ? 'Restore' : 'I cancelled'}
+          {cancelled ? 'Put back in my list' : 'I cancelled it'}
         </button>
 
         <button
@@ -702,24 +717,13 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
                 Build a complaint draft from your saved details with clear follow-up dates. Nothing is sent automatically.
               </p>
 
-              <div className="grid sm:grid-cols-2 gap-4 mb-4">
+              <div className="max-w-xs mb-4">
                 <label className="text-[13px] font-medium text-black">
                   Date charged
                   <input
                     type="date"
                     value={chargeDate}
                     onChange={(e) => setChargeDate(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </label>
-                <label className="text-[13px] font-medium text-black">
-                  Transaction / UTR reference (optional)
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={transactionRef}
-                    onChange={(e) => setTransactionRef(e.target.value)}
-                    placeholder="e.g. UTR / bank debit reference"
                     className={INPUT_CLASS}
                   />
                 </label>
@@ -893,7 +897,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
             </label>
 
             <label>
-              Billing cycle
+              How often you pay
               <select
                 name="cycle"
                 value={editUseCustomMonths ? 'custom' : editCycle}
@@ -936,7 +940,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
             )}
 
             <label>
-              How do you pay?
+              Paid using
               <select
                 name="paymentRail"
                 value={editPaymentRail}

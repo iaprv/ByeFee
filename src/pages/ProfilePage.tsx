@@ -1,24 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppShell } from '../components/AppShell';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
-import { buildExportPayload, updateUserProfile } from '../lib/dataService';
+import { buildExportPayload, createSubscription, updateUserProfile } from '../lib/dataService';
 import {
   buildLocalExportPayload,
   deleteAllLocalData,
+  mergeValidatedBackupToLocal,
   updateLocalProfile,
+  validateAndParseBackupJson,
 } from '../lib/localDataService';
 import {
   CURRENCIES,
   CurrencyCode,
   downloadFile,
-  formatCycleLabel,
-  formatDisplayDate,
-  getPaymentRail,
-  getPaymentRailLabel,
   getTodayIso,
-  isSubCancelled,
 } from '../types';
 
 const CARD = 'liquid-glass-card rounded-[20px] p-6 sm:p-8';
@@ -29,9 +26,18 @@ const BTN_SUBTLE =
 const INPUT_CLASS =
   'metallic-input mt-1.5 w-full rounded-[12px] px-3.5 py-2.5 text-[14px] font-normal text-black';
 
-function csvCell(val: string | number | boolean | undefined): string {
-  const str = String(val ?? '');
-  return `"${str.replace(/"/g, '""')}"`;
+function makeRestoreKey(item: {
+  name: string;
+  amount: number;
+  billingCycle: string;
+  nextRenewalDate: string;
+}): string {
+  return [
+    item.name.trim().toLowerCase(),
+    Math.round(Number(item.amount) * 100),
+    item.billingCycle,
+    item.nextRenewalDate,
+  ].join('|');
 }
 
 export function ProfilePage() {
@@ -54,6 +60,7 @@ export function ProfilePage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -102,7 +109,7 @@ export function ProfilePage() {
     }
   };
 
-  const handleDownloadCsv = async () => {
+  const handleDownloadData = async () => {
     setBusy(true);
     setStatusMsg('');
     setErrorMsg('');
@@ -111,40 +118,90 @@ export function ProfilePage() {
         isLocalMode || !user
           ? buildLocalExportPayload()
           : await buildExportPayload(user.uid);
-      const header = [
-        'Name',
-        'Category',
-        'Amount',
-        'Currency',
-        'How often',
-        'Next payment date',
-        'Paid with',
-        'Status',
-        'Free trial',
-      ].join(',');
-      const rows = payload.subscriptions.map((sub) =>
-        [
-          csvCell(sub.name),
-          csvCell(sub.category),
-          csvCell(sub.amount),
-          csvCell(payload.profile?.currency || profile?.currency || 'INR'),
-          csvCell(formatCycleLabel(sub.billingCycle, sub.billingIntervalMonths)),
-          csvCell(formatDisplayDate(sub.nextRenewalDate)),
-          csvCell(getPaymentRailLabel(getPaymentRail(sub))),
-          csvCell(isSubCancelled(sub) ? 'Cancelled' : 'Active'),
-          csvCell(sub.trial ? 'Yes' : 'No'),
-        ].join(',')
-      );
       downloadFile(
-        `byefee-subscriptions-${getTodayIso()}.csv`,
-        [header, ...rows].join('\n'),
-        'text/csv;charset=utf-8'
+        `byefee-backup-${getTodayIso()}.json`,
+        JSON.stringify(payload, null, 2),
+        'application/json'
       );
-      setStatusMsg('Downloaded your subscription list for Excel or Google Sheets.');
+      setStatusMsg('Saved a copy of your data to your device.');
     } catch {
-      setErrorMsg('Could not download your list right now.');
+      setErrorMsg('Could not download your data right now.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setStatusMsg('');
+    setErrorMsg('');
+    try {
+      const rawText = await file.text();
+      const parsed = validateAndParseBackupJson(rawText);
+
+      if (isLocalMode || !user) {
+        const { added, skipped } = mergeValidatedBackupToLocal(parsed);
+        await refreshUserData();
+        setStatusMsg(
+          added === 0
+            ? 'Everything in that file is already saved here.'
+            : skipped > 0
+              ? `Restored ${added} ${added === 1 ? 'subscription' : 'subscriptions'}. Skipped ${skipped} already saved.`
+              : `Restored ${added} ${added === 1 ? 'subscription' : 'subscriptions'}.`
+        );
+      } else {
+        if (!user.emailVerified) {
+          setErrorMsg('Please verify your email before restoring data to your account.');
+          return;
+        }
+        const existingKeys = new Set(subscriptions.map((s) => makeRestoreKey(s)));
+        let added = 0;
+        let skipped = 0;
+        for (const item of parsed.subscriptions) {
+          const key = makeRestoreKey(item);
+          if (existingKeys.has(key)) {
+            skipped += 1;
+            continue;
+          }
+          await createSubscription(user.uid, {
+            name: item.name,
+            category: item.category,
+            amount: item.amount,
+            billingCycle: item.billingCycle,
+            billingIntervalMonths: item.billingIntervalMonths,
+            nextRenewalDate: item.nextRenewalDate,
+            trial: item.trial,
+            payVia: item.payVia,
+            paymentRail: item.paymentRail,
+            upiApp: item.upiApp,
+            mandateRef: item.mandateRef,
+            upiCapType: item.upiCapType,
+            mandateValidUntil: item.mandateValidUntil,
+            plan: item.plan,
+          });
+          existingKeys.add(key);
+          added += 1;
+        }
+        await refreshUserData();
+        setStatusMsg(
+          added === 0
+            ? 'Everything in that file is already saved here.'
+            : skipped > 0
+              ? `Restored ${added} ${added === 1 ? 'subscription' : 'subscriptions'}. Skipped ${skipped} already saved.`
+              : `Restored ${added} ${added === 1 ? 'subscription' : 'subscriptions'}.`
+        );
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Could not restore that file. Please choose a ByeFee backup file.'
+      );
+    } finally {
+      setBusy(false);
+      if (restoreInputRef.current) restoreInputRef.current.value = '';
     }
   };
 
@@ -214,7 +271,7 @@ export function ProfilePage() {
     <AppShell
       active="profile"
       title="Profile & settings"
-      intro="Everything saves automatically in your browser. Sign in if you want your list synced across devices."
+      intro="Without signing in, your list stays only on this device. Clearing browser data will delete it."
     >
       {!isLocalMode && <VerifyEmailBanner />}
 
@@ -222,13 +279,13 @@ export function ProfilePage() {
         {isLocalMode && (
           <div className={CARD}>
             <h2 className="font-display font-bold text-[20px] text-black mb-1.5">
-              Sync across your devices
+              Keep your list on all your devices
             </h2>
             <p className="text-[14.5px] leading-[1.6] text-black/80 mb-4 max-w-[60ch]">
-              Right now your list is saved automatically in this browser. Sign in with Google or email to back it up and keep it synced on your phone and laptop.
+              Without signing in, your list stays only on this device. Clearing browser data will delete it. Sign in with Google or email to see the same list on your phone and computer.
             </p>
             <a href="#/auth" className={BTN_PRIMARY}>
-              Sign in to sync
+              Sign in to see this everywhere
             </a>
           </div>
         )}
@@ -259,10 +316,23 @@ export function ProfilePage() {
                   type="button"
                   disabled={busy}
                   className={BTN_SUBTLE}
-                  onClick={() => void handleDownloadCsv()}
+                  onClick={() => void handleDownloadData()}
                 >
-                  Download list (Excel/CSV)
+                  Download my data
                 </button>
+                <label
+                  className={`${BTN_SUBTLE} ${busy ? 'opacity-60 pointer-events-none' : ''}`}
+                >
+                  Restore my data
+                  <input
+                    ref={restoreInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    disabled={busy}
+                    onChange={(e) => void handleRestoreFile(e)}
+                    className="sr-only"
+                  />
+                </label>
                 <PWAInstallButton variant="card" />
                 {!isLocalMode && (
                   <button type="button" className={BTN_SUBTLE} onClick={() => void signOut()}>

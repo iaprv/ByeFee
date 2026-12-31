@@ -21,8 +21,8 @@ const BILLING_SEGMENTS = [
 const FREE_FEATURES = [
   'Up to 100 subscriptions and free trials',
   'Cancel-by dates, payment calendar, and .ics calendar reminders',
-  'On-device screenshot reader (OCR) and local proof storage',
-  'Download your list for Excel or Google Sheets anytime',
+  'Fill from screenshot on your device and private proof storage',
+  'Download or restore your saved data anytime',
   'Saves automatically in your browser — optional sign-in to sync',
 ];
 

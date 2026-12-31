@@ -178,31 +178,31 @@ export interface PaymentRailMeta {
 }
 
 export const PAYMENT_RAIL_LABELS: Record<PaymentRail, string> = {
-  'UPI AutoPay': 'UPI AutoPay',
-  'Card e-mandate': 'Card Auto-Debit',
+  'UPI AutoPay': 'UPI automatic payment',
+  'Card e-mandate': 'Card automatic payment',
   'Google Play': 'Google Play',
   'Apple Subscriptions': 'Apple App Store',
-  'Netbanking SI': 'Bank Auto-Debit',
+  'Netbanking SI': 'Bank automatic payment',
   'Direct Billing': 'App / Website',
 };
 
 export const PAYMENT_RAIL_META: Record<PaymentRail, PaymentRailMeta> = {
   'UPI AutoPay': {
     where: 'Inside your UPI app',
-    revokePath: 'UPI app → Profile → Autopay → Select app → Pause or Revoke',
+    revokePath: 'UPI app → Profile → Automatic payments → Select app → Pause or Cancel',
     steps: [
       'Open the UPI app you used (PhonePe, GPay, Paytm, or BHIM).',
-      'Go to Profile → Autopay.',
-      'Select this app and tap Pause or Revoke, then enter your UPI PIN.',
+      'Go to Profile → Automatic payments.',
+      'Select this app and tap Pause or Cancel, then enter your UPI PIN.',
       'Also cancel inside the app itself and save a screenshot.',
     ],
   },
   'Card e-mandate': {
     where: 'Your bank or card app',
-    revokePath: 'Bank app → Cards → Auto-debit → Stop',
+    revokePath: 'Bank app → Cards → Automatic payments → Stop',
     steps: [
       'Open your bank’s app or website.',
-      'Go to Cards → Auto-debit / Standing instructions.',
+      'Go to Cards → Automatic payments.',
       'Find this app and tap Stop (confirm with OTP).',
       'Also cancel inside the app itself and save a screenshot.',
     ],
@@ -229,10 +229,10 @@ export const PAYMENT_RAIL_META: Record<PaymentRail, PaymentRailMeta> = {
   },
   'Netbanking SI': {
     where: 'Your NetBanking or bank app',
-    revokePath: 'NetBanking → Payments → Standing Instructions → Cancel',
+    revokePath: 'NetBanking → Payments → Automatic payments → Cancel',
     steps: [
       'Log in to your bank app or NetBanking portal.',
-      'Go to Payments or BillPay → Standing Instructions / Auto-debit.',
+      'Go to Payments or BillPay → Automatic payments.',
       'Select this app and tap Stop or Cancel (confirm with OTP).',
       'Save the confirmation screenshot or SMS.',
     ],
@@ -300,7 +300,7 @@ export function formatPaymentRailBadge(
 ): string {
   const rail = getPaymentRail(sub);
   if (rail === 'UPI AutoPay' && sub.upiApp) {
-    return `UPI AutoPay · ${sub.upiApp}`;
+    return `UPI automatic payment · ${sub.upiApp}`;
   }
   return getPaymentRailLabel(rail);
 }

@@ -10,7 +10,7 @@ export const BYEFEE_FAQS: FaqItem[] = [
   },
   {
     q: 'Can ByeFee cancel a subscription for me?',
-    a: 'No. You cancel inside the app, in your UPI app’s Autopay section, or in Google Play / Apple App Store. ByeFee reminds you before renewal, shows general steps, and lets you keep proof on this device.',
+    a: 'No. You cancel inside the app, in your UPI app’s automatic payments section, or in Google Play / Apple App Store. ByeFee reminds you before renewal, shows general steps, and lets you keep proof on this device.',
   },
   {
     q: 'What does ByeFee track right now?',
@@ -30,7 +30,7 @@ export const BYEFEE_FAQS: FaqItem[] = [
   },
   {
     q: 'How does screenshot reading work?',
-    a: 'Inside Add subscription, you can upload a screenshot to prefill details using on-device OCR in your browser. Your image never leaves your device, and you always confirm the details before saving.',
+    a: 'Inside Add subscription, you can pick “Fill from screenshot” under More options to read details right inside your browser. Your image never leaves your device, and you always check the details before saving.',
   },
   {
     q: 'Are my cancellation proof files uploaded to the cloud?',
@@ -42,10 +42,10 @@ export const BYEFEE_FAQS: FaqItem[] = [
   },
   {
     q: 'How are the cancel guides verified?',
-    a: 'Guides show general steps based on how you pay (UPI AutoPay, Card, Google Play, or Apple App Store) and carry a “Not yet verified” tag until checked directly. Always double-check exact menus inside the app.',
+    a: 'Guides show general steps based on how you pay (UPI automatic payment, Card, Google Play, or Apple App Store) and carry a “Not yet verified” tag until checked directly. Always double-check exact menus inside the app.',
   },
   {
     q: 'Where is my data saved and can I delete it?',
-    a: 'Everything saves automatically in your browser so you can use ByeFee without signing in. Sign in if you want automatic sync across your devices. From Profile you can download your list as a spreadsheet or delete your saved data anytime.',
+    a: 'Everything saves automatically in your browser so you can use ByeFee without signing in. Without signing in, your list stays only on this device. Sign in if you want it on all your devices. From Profile you can tap “Download my data”, “Restore my data”, or clear your saved data anytime.',
   },
 ];
