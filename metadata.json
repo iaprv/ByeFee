@@ -1,0 +1,6 @@
+{
+  "name": "ByeFee",
+  "description": "Subscription management made effortless. Track recurring charges, catch unwanted renewals, and cancel subscriptions in one click.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

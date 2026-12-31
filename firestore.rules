@@ -1,0 +1,244 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isIsoDate(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+    function isOptionalIsoDate(d) {
+      return d is string && (d.size() == 0 || isIsoDate(d));
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'currency', 'monthlyBudget', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'currency', 'monthlyBudget', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.currency in ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD']
+        && data.monthlyBudget is number && data.monthlyBudget >= 0 && data.monthlyBudget <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminderSettings(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'emailEnabled', 'inAppEnabled', 'daysBefore', 'leadDays', 'hinglish',
+          'lastCheckup', 'priceHikeAlerts', 'weeklyDigest', 'quietHoursEnabled', 'reminderTime', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'emailEnabled', 'inAppEnabled', 'daysBefore', 'leadDays', 'hinglish',
+          'lastCheckup', 'priceHikeAlerts', 'weeklyDigest', 'quietHoursEnabled', 'reminderTime', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.emailEnabled is bool
+        && data.inAppEnabled is bool
+        && data.daysBefore in [1, 3, 7, 14]
+        && data.leadDays is list && data.leadDays.size() <= 4
+        && (data.leadDays.size() == 0 || data.leadDays[0] is number)
+        && data.hinglish is bool
+        && isOptionalIsoDate(data.lastCheckup)
+        && data.priceHikeAlerts is bool
+        && data.weeklyDigest is bool
+        && data.quietHoursEnabled is bool
+        && data.reminderTime is string && data.reminderTime.size() == 5 && data.reminderTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isOptionalMonthKey(m) {
+      return m is string && (m.size() == 0 || (m.size() == 7 && m.matches('^\\d{4}-(0[1-9]|1[0-2])$')));
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'amount', 'billingCycle', 'nextRenewalDate',
+          'status', 'trial', 'payVia', 'plan', 'cancelledOn', 'paymentMethod', 'vendorUrl',
+          'cancelSteps', 'notes', 'proofRef', 'proofDate', 'proofNote', 'reminderDaysBefore',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'amount', 'billingCycle', 'nextRenewalDate',
+          'status', 'trial', 'payVia', 'plan', 'cancelledOn', 'paymentMethod', 'vendorUrl',
+          'cancelSteps', 'notes', 'proofRef', 'proofDate', 'proofNote', 'reminderDaysBefore',
+          'previousAmount', 'priceChangedOn', 'lastUsedCheckMonth', 'lastUsedAnswer',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category in ['Streaming', 'Software', 'Cloud', 'Music', 'Fitness', 'News', 'Shopping', 'Utilities', 'Other']
+        && data.amount is number && data.amount > 0 && data.amount <= 100000
+        && data.billingCycle in ['weekly', 'monthly', 'quarterly', 'yearly']
+        && isIsoDate(data.nextRenewalDate)
+        && data.status in ['active', 'paused', 'cancelled']
+        && data.trial is bool
+        && data.payVia in ['UPI AutoPay', 'Card', 'Google Play', 'Apple App Store', 'Other']
+        && data.plan in ['keep', 'cancel']
+        && data.cancelledOn is string && data.cancelledOn.size() <= 40
+        && data.paymentMethod is string && data.paymentMethod.size() <= 60
+        && data.vendorUrl is string && data.vendorUrl.size() <= 240
+        && data.cancelSteps is string && data.cancelSteps.size() <= 1200
+        && data.notes is string && data.notes.size() <= 800
+        && data.proofRef is string && data.proofRef.size() <= 240
+        && isOptionalIsoDate(data.proofDate)
+        && data.proofNote is string && data.proofNote.size() <= 600
+        && data.reminderDaysBefore in [0, 1, 3, 7, 14]
+        && (!('previousAmount' in data) || (data.previousAmount is number && data.previousAmount >= 0 && data.previousAmount <= 100000))
+        && (!('priceChangedOn' in data) || isOptionalIsoDate(data.priceChangedOn))
+        && (!('lastUsedCheckMonth' in data) || isOptionalMonthKey(data.lastUsedCheckMonth))
+        && (!('lastUsedAnswer' in data) || data.lastUsedAnswer in ['', 'yes', 'no'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionEvent(data, userId, subId) {
+      return data.keys().hasAll(['ownerId', 'subId', 'type', 'title', 'amount', 'eventDate', 'details', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'subId', 'type', 'title', 'amount', 'eventDate', 'details', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.subId is string && data.subId == subId
+        && data.type in ['created', 'renewed', 'updated', 'paused', 'cancelled', 'reactivated', 'proof_added', 'price_change']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000
+        && isIsoDate(data.eventDate)
+        && data.details is string && data.details.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'subject', 'message', 'contactEmail', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'subject', 'message', 'contactEmail', 'status', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.type in ['help', 'contact', 'complaint']
+        && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 160
+        && data.status in ['open', 'in_review', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    // 1. User Profile (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isVerified()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isVerified()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currency', 'monthlyBudget', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 2. Reminder Preferences
+      match /preferences/reminders {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidReminderSettings(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidReminderSettings(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'emailEnabled', 'inAppEnabled', 'daysBefore', 'leadDays', 'hinglish',
+            'lastCheckup', 'priceHikeAlerts', 'weeklyDigest', 'quietHoursEnabled', 'reminderTime', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isOwner(userId);
+      }
+
+      // 3. Subscriptions & Trials
+      match /subscriptions/{subId} {
+        allow get: if isValidId(userId) && isValidId(subId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(subId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidSubscription(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(subId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidSubscription(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit full details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'category', 'amount', 'billingCycle', 'nextRenewalDate',
+              'trial', 'payVia', 'plan', 'paymentMethod', 'vendorUrl',
+              'cancelSteps', 'notes', 'reminderDaysBefore', 'updatedAt'
+            ])
+            // Action: Update price only (price memory + price rise alert)
+            || incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'previousAmount', 'priceChangedOn', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['previousAmount', 'priceChangedOn', 'updatedAt'])
+            // Action: Monthly "Still using this?" check-in
+            || incoming().diff(existing()).affectedKeys().hasOnly(['lastUsedCheckMonth', 'lastUsedAnswer', 'updatedAt'])
+            // Action: Status / cancelledOn / trial kept / plan toggle
+            || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancelledOn', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['trial', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'updatedAt'])
+            // Action: Attach cancellation proof metadata
+            || incoming().diff(existing()).affectedKeys().hasOnly(['proofRef', 'proofDate', 'proofNote', 'status', 'cancelledOn', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['proofRef', 'proofDate', 'proofNote', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(subId) && isOwner(userId);
+
+        // 4. Subscription History & Price Memory Events
+        match /events/{eventId} {
+          allow get: if isValidId(userId) && isValidId(subId) && isValidId(eventId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(subId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(subId)
+            && isValidId(eventId)
+            && isOwner(userId)
+            && isVerified()
+            && isValidSubscriptionEvent(incoming(), userId, subId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/subscriptions/$(subId));
+          allow delete: if isValidId(userId) && isValidId(subId) && isValidId(eventId) && isOwner(userId);
+        }
+      }
+    }
+
+    // 5. Help, Contact & Complaints Tickets
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(ticketId)
+        && isVerified()
+        && isValidSupportTicket(incoming())
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(ticketId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+  }
+}
