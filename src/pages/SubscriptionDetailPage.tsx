@@ -45,6 +45,7 @@ import {
   formatPaymentRailBadge,
   getCancelStatus,
   getPaymentRail,
+  getPaymentRailLabel,
   getPriceRiseInfo,
   getTodayIso,
   getTrialCountdown,
@@ -59,9 +60,6 @@ import {
   SubscriptionEvent,
   toAnnualAmount,
   toMonthlyAmount,
-  UPI_APP_TAGS,
-  UPIAppTag,
-  UPICapType,
 } from '../types';
 
 interface SubscriptionDetailPageProps {
@@ -70,9 +68,9 @@ interface SubscriptionDetailPageProps {
 
 const CARD = 'liquid-glass-card rounded-[20px] p-6 sm:p-8';
 const BTN_SUBTLE =
-  'liquid-glass-btn-subtle inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer disabled:opacity-60';
+  'liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer disabled:opacity-60';
 const INPUT_CLASS =
-  'metallic-input mt-1.5 w-full rounded-[12px] px-4 py-2.5 text-[14px] font-normal';
+  'metallic-input mt-1.5 w-full rounded-[12px] px-3.5 py-2.5 text-[14px] font-normal text-black';
 
 export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const { user, isLocalMode, activeUid, dataLoading, dataError, profile, subscriptions, refreshUserData } = useAuth();
@@ -94,10 +92,6 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const [editUseCustomMonths, setEditUseCustomMonths] = useState(false);
   const [editCustomMonths, setEditCustomMonths] = useState<number>(1);
   const [editPaymentRail, setEditPaymentRail] = useState<PaymentRail>('UPI AutoPay');
-  const [editUpiApp, setEditUpiApp] = useState<UPIAppTag | ''>('');
-  const [editMandateRef, setEditMandateRef] = useState('');
-  const [editUpiCapType, setEditUpiCapType] = useState<UPICapType>('fixed');
-  const [editMandateValidUntil, setEditMandateValidUntil] = useState('');
   const [editTrial, setEditTrial] = useState(false);
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
@@ -211,15 +205,16 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const handleToggleCancel = async () => {
     setBusy(true);
     try {
+      const nextCancelled = !cancelled;
       if (isLocalMode || !user) {
-        toggleLocalSubscriptionCancelled(sub.id, !cancelled, sub.amount);
+        toggleLocalSubscriptionCancelled(sub.id, nextCancelled, sub.amount);
       } else {
-        await toggleSubscriptionCancelled(user.uid, sub.id, !cancelled, sub.amount);
+        await toggleSubscriptionCancelled(user.uid, sub.id, nextCancelled, sub.amount);
       }
       await refreshUserData();
     } catch (err) {
       console.error(err);
-      setProofStatus('Could not update status. Please try again.');
+      setProofStatus('Could not update subscription status.');
     } finally {
       setBusy(false);
     }
@@ -288,11 +283,11 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
           dataUrl,
         });
         setProofStatus(
-          'Saved strictly on this device. Nothing was uploaded to the cloud. Download a copy to keep it safe.'
+          'Saved only on this device. Nothing was uploaded to the cloud. Download a copy to keep it safe.'
         );
       } else {
         setProofStatus(
-          'Could not save on this device (browser storage may be full or blocked). Keep the original file safe.'
+          'Browser storage could not save this file. Keep your original copy safe.'
         );
       }
     };
@@ -337,10 +332,6 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
     setEditUseCustomMonths(Boolean(sub.billingIntervalMonths));
     setEditCustomMonths(sub.billingIntervalMonths ?? 1);
     setEditPaymentRail(getPaymentRail(sub));
-    setEditUpiApp(sub.upiApp ?? '');
-    setEditMandateRef(sub.mandateRef ?? '');
-    setEditUpiCapType(sub.upiCapType ?? 'fixed');
-    setEditMandateValidUntil(sub.mandateValidUntil ?? '');
     setEditTrial(sub.trial);
     setEditError('');
     setEditOpen(true);
@@ -389,19 +380,10 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
     }
     if (nextRenewalDate !== sub.nextRenewalDate) changes.push(`Next date: ${nextRenewalDate}`);
     if (editPaymentRail !== currentRail) {
-      changes.push(`Payment rail: ${currentRail} → ${editPaymentRail}`);
-    }
-    if (
-      editPaymentRail === 'UPI AutoPay' &&
-      (editUpiApp !== (sub.upiApp ?? '') ||
-        editMandateRef.trim() !== (sub.mandateRef ?? '') ||
-        editUpiCapType !== (sub.upiCapType ?? 'fixed') ||
-        editMandateValidUntil !== (sub.mandateValidUntil ?? ''))
-    ) {
-      changes.push('Updated UPI AutoPay mandate details');
+      changes.push(`Paid with: ${getPaymentRailLabel(currentRail)} → ${getPaymentRailLabel(editPaymentRail)}`);
     }
     if (editTrial !== sub.trial) {
-      changes.push(editTrial ? 'Marked as free trial' : 'Converted to paid subscription');
+      changes.push(editTrial ? 'Marked as free trial' : 'Changed to paid plan');
     }
 
     if (changes.length === 0) {
@@ -419,11 +401,10 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
         billingIntervalMonths: nextInterval,
         paymentRail: editPaymentRail,
         payVia: paymentRailToPayVia(editPaymentRail),
-        upiApp: editPaymentRail === 'UPI AutoPay' && editUpiApp ? editUpiApp : undefined,
-        mandateRef: editPaymentRail === 'UPI AutoPay' ? editMandateRef.trim() : undefined,
-        upiCapType: editPaymentRail === 'UPI AutoPay' ? editUpiCapType : undefined,
-        mandateValidUntil:
-          editPaymentRail === 'UPI AutoPay' ? editMandateValidUntil : undefined,
+        upiApp: editPaymentRail === 'UPI AutoPay' ? sub.upiApp : undefined,
+        mandateRef: editPaymentRail === 'UPI AutoPay' ? sub.mandateRef : undefined,
+        upiCapType: editPaymentRail === 'UPI AutoPay' ? sub.upiCapType : undefined,
+        mandateValidUntil: editPaymentRail === 'UPI AutoPay' ? sub.mandateValidUntil : undefined,
         payViaChanged: editPaymentRail !== currentRail,
         trial: editTrial,
         amount: sub.amount,
@@ -491,31 +472,19 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
         </div>
       )}
 
-      {/* Mandate & Normalized Cost Summary */}
+      {/* Payment & Cost Summary */}
       <div className="liquid-glass-card rounded-[20px] p-5 sm:p-6 mb-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="sm:col-span-2 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-[7px] border border-black/25 bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-black">
               {railBadge}
             </span>
-            {sub.upiCapType && rail === 'UPI AutoPay' && (
-              <span className="inline-flex items-center rounded-[7px] border border-black/15 bg-white px-2 py-0.5 text-[11px] text-black/70 capitalize">
-                {sub.upiCapType} cap
-              </span>
-            )}
           </div>
-          <p className="text-[13px] font-medium text-black">{railMeta.revokePath}</p>
-          {(sub.mandateRef || sub.mandateValidUntil) && (
-            <p className="text-[12px] text-black/65 font-mono">
-              {sub.mandateRef ? `Ref: ${sub.mandateRef}` : ''}
-              {sub.mandateRef && sub.mandateValidUntil ? ' · ' : ''}
-              {sub.mandateValidUntil ? `Valid until ${formatDisplayDate(sub.mandateValidUntil)}` : ''}
-            </p>
-          )}
+          <p className="text-[13px] font-medium text-black">How to cancel: {railMeta.revokePath}</p>
         </div>
         <div className="rounded-[12px] border border-black/15 bg-black/[0.03] px-4 py-3">
           <span className="block text-[10px] uppercase tracking-[0.05em] text-black/60">
-            Monthly normalized
+            Monthly cost
           </span>
           <span className="font-mono font-bold text-[19px] text-black tabular-nums">
             {formatMoney(monthlyAvg, currency)}
@@ -523,7 +492,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
         </div>
         <div className="rounded-[12px] border border-black/15 bg-black/[0.03] px-4 py-3">
           <span className="block text-[10px] uppercase tracking-[0.05em] text-black/60">
-            Annual normalized
+            Yearly cost
           </span>
           <span className="font-mono font-bold text-[19px] text-black tabular-nums">
             {formatMoney(annualAvg, currency)}
@@ -531,23 +500,14 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3 mb-6">
+      <div className="flex flex-wrap gap-2.5 mb-6">
         <button
           type="button"
           disabled={busy}
           className={BTN_SUBTLE}
-          onClick={openEditModal}
+          onClick={() => void handleToggleCancel()}
         >
-          Edit
-        </button>
-
-        <button
-          type="button"
-          disabled={busy}
-          className={BTN_SUBTLE}
-          onClick={handleToggleCancel}
-        >
-          {cancelled ? 'Restore' : 'I cancelled it'}
+          {cancelled ? 'Restore' : 'I cancelled'}
         </button>
 
         <button
@@ -556,7 +516,16 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
           className={BTN_SUBTLE}
           onClick={handleTogglePlan}
         >
-          Plan: {sub.plan === 'keep' ? 'Keeping' : 'Cancel before charge'} (change)
+          Plan: {sub.plan === 'keep' ? 'Keep it' : 'Cancel before charge'} (change)
+        </button>
+
+        <button
+          type="button"
+          disabled={busy}
+          className={BTN_SUBTLE}
+          onClick={openEditModal}
+        >
+          Edit
         </button>
 
         {!confirmRemove ? (
@@ -570,24 +539,24 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
           </button>
         ) : (
           <div className="inline-flex items-center gap-2 rounded-[12px] border border-black bg-white px-3 py-1.5">
-            <span className="text-[13px] text-black font-medium">
+            <span className="text-[12.5px] text-black font-medium">
               Remove {sub.name}?
             </span>
             <button
               type="button"
               disabled={busy}
               onClick={handleRemove}
-              className="text-[13px] font-semibold text-black underline cursor-pointer"
+              className="text-[12.5px] font-semibold text-black underline cursor-pointer"
             >
-              Confirm
+              Yes
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() => setConfirmRemove(false)}
-              className="text-[13px] text-black cursor-pointer"
+              className="text-[12.5px] text-black cursor-pointer"
             >
-              Cancel
+              No
             </button>
           </div>
         )}
@@ -644,8 +613,8 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
           <h2 className="font-display font-bold text-[21px] text-black mb-2">
             Cancellation proof (this device only)
           </h2>
-          <p className="text-[13px] leading-[1.5] text-black mb-4">
-            Proof files stay strictly on this device in browser storage. <strong>No cloud uploads.</strong> Clearing your browser data removes it, so download a copy to keep safe.
+          <p className="text-[15px] leading-[1.55] text-black mb-4">
+            Proof files stay only on this device and are never uploaded. Clearing browser data deletes them, so save a copy.
           </p>
           <label className="block text-[13px] font-medium text-black">
             Save a cancellation screenshot, PDF, or email (under 5 MB)
@@ -676,6 +645,8 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
                 <img
                   src={localProof.dataUrl}
                   alt={`Saved cancellation proof: ${localProof.name}`}
+                  loading="lazy"
+                  decoding="async"
                   className="max-h-48 w-auto rounded-[10px] border border-black/15"
                 />
               )}
@@ -748,7 +719,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
                     maxLength={80}
                     value={transactionRef}
                     onChange={(e) => setTransactionRef(e.target.value)}
-                    placeholder="From your bank or UPI receipt"
+                    placeholder="e.g. UTR / bank debit reference"
                     className={INPUT_CLASS}
                   />
                 </label>
@@ -801,7 +772,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
                       className={BTN_SUBTLE}
                       onClick={() => downloadFollowUpIcs(sub, complaint.followUps)}
                     >
-                      Add follow-ups to calendar (.ics)
+                      Add follow-ups to calendar
                     </button>
                   </div>
                   <ol className="space-y-2.5">
@@ -965,7 +936,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
             )}
 
             <label>
-              Payment rail
+              How do you pay?
               <select
                 name="paymentRail"
                 value={editPaymentRail}
@@ -974,82 +945,24 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
               >
                 {PAYMENT_RAILS.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {getPaymentRailLabel(option)}
                   </option>
                 ))}
               </select>
             </label>
 
             <label>
-              Type
+              Subscription type
               <select
                 name="trial"
                 value={editTrial ? 'trial' : 'paid'}
                 onChange={(e) => setEditTrial(e.target.value === 'trial')}
                 className={INPUT_CLASS}
               >
-                <option value="paid">Subscription</option>
+                <option value="paid">Paid plan</option>
                 <option value="trial">Free trial</option>
               </select>
             </label>
-
-            {editPaymentRail === 'UPI AutoPay' && (
-              <div className="col-span-2 rounded-[12px] border border-black/15 bg-black/[0.025] p-3.5 grid grid-cols-2 gap-3">
-                <p className="col-span-2 text-[11px] uppercase tracking-[0.05em] font-semibold text-black">
-                  UPI AutoPay mandate details (optional)
-                </p>
-                <label className="col-span-2 sm:col-span-1">
-                  UPI app
-                  <select
-                    name="upiApp"
-                    value={editUpiApp}
-                    onChange={(e) => setEditUpiApp(e.target.value as UPIAppTag | '')}
-                    className={INPUT_CLASS}
-                  >
-                    <option value="">Not specified</option>
-                    {UPI_APP_TAGS.map((tag) => (
-                      <option key={tag} value={tag}>
-                        {tag}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="col-span-2 sm:col-span-1">
-                  Cap type
-                  <select
-                    name="upiCapType"
-                    value={editUpiCapType}
-                    onChange={(e) => setEditUpiCapType(e.target.value as UPICapType)}
-                    className={INPUT_CLASS}
-                  >
-                    <option value="fixed">Fixed amount</option>
-                    <option value="variable">Variable cap</option>
-                  </select>
-                </label>
-                <label className="col-span-2 sm:col-span-1">
-                  Mandate ref
-                  <input
-                    name="mandateRef"
-                    type="text"
-                    maxLength={80}
-                    value={editMandateRef}
-                    onChange={(e) => setEditMandateRef(e.target.value)}
-                    placeholder="Optional UMN / ref"
-                    className={INPUT_CLASS}
-                  />
-                </label>
-                <label className="col-span-2 sm:col-span-1">
-                  Validity end date
-                  <input
-                    name="mandateValidUntil"
-                    type="date"
-                    value={editMandateValidUntil}
-                    onChange={(e) => setEditMandateValidUntil(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </label>
-              </div>
-            )}
 
             <p className="col-span-2 text-[11.5px] font-normal text-black/75">
               To change the price, use the <strong>Update price</strong> section under Price memory so price rise tracking stays accurate.

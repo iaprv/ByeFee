@@ -95,7 +95,7 @@ export function PWAInstallButton({ variant = 'card' }: PWAInstallButtonProps) {
               </li>
             </ol>
             <p className="rounded-[12px] border border-black/15 bg-neutral-50 px-3.5 py-2.5 text-[12.5px] leading-[1.45] text-black">
-              <strong>Using iPhone or iPad without signing in?</strong> Installing ByeFee to your Home Screen or exporting a JSON backup in Profile helps protect your locally saved data from Safari storage cleanup.
+              <strong>Using iPhone or iPad?</strong> Adding ByeFee to your Home Screen or signing in keeps your saved list safe even if Safari clears browser storage.
             </p>
             <button
               type="button"

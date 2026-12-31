@@ -38,21 +38,23 @@ function friendlyAuthError(err: unknown): string {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Incorrect email or password. Please try again.';
+      return 'Invalid email or password. Please check and try again.';
     case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Switch to Login instead.';
+      return 'An account with this email already exists. Try logging in instead.';
     case 'auth/weak-password':
-      return 'Please choose a password with at least 6 characters.';
+      return 'Password must be at least 6 characters.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/popup-closed-by-user':
-      return 'Google sign-in was cancelled before finishing.';
+      return 'Sign-in popup was closed before completing.';
     case 'auth/popup-blocked':
       return 'Your browser blocked the sign-in popup. Please allow popups and try again.';
     case 'auth/operation-not-allowed':
-      return 'Email/Password sign-in is not enabled in your Firebase Console yet. Enable it under Authentication > Sign-in method, or continue with Google.';
+      return 'This sign-in method is not enabled in Firebase Authentication yet. Please use Google sign-in or enable Email/Password in Firebase Console.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Google sign-in yet. Add this site hostname under Firebase Console → Authentication → Settings → Authorized domains.';
     default:
-      return err instanceof Error ? err.message : 'Unable to sign in right now. Please try again.';
+      return (err as { message?: string })?.message || 'Authentication failed. Please try again.';
   }
 }
 
@@ -183,12 +185,12 @@ export function AuthPage({ onNavigate }: AuthPageProps) {
               ? 'Create your account'
               : 'Reset password'}
         </h1>
-        <p className="text-[15px] text-black mb-6">
+        <p className="text-[14.5px] text-black mb-6">
           {mode === 'login'
-            ? 'Sign in with Google or your email to view upcoming renewals and savings.'
+            ? 'Sign in to sync your subscriptions, free trials, and cancel-by reminders across devices.'
             : mode === 'register'
-              ? 'Save your subscriptions securely and get notified before bills renew.'
-              : 'Enter your email address and we will send a password reset link.'}
+              ? 'Create a free ByeFee account to keep your subscriptions synced privately.'
+              : 'Enter your email and we will send you a password reset link.'}
         </p>
 
         {/* Mode switch */}

@@ -26,9 +26,9 @@ export function GuidesPage() {
   return (
     <AppShell
       title="Cancel guides"
-      intro="Cancellation checklists across UPI AutoPay, Card e-mandate, Google Play, Apple Subscriptions, Netbanking SI, and Direct Billing."
+      intro="Simple step-by-step guides to cancel subscriptions and autopays across UPI, cards, Google Play, Apple App Store, NetBanking, or the app itself."
     >
-      {/* Know Your AutoPay Rights Card — India E-mandate Framework, 2026 */}
+      {/* Simple AutoPay Rights Card */}
       <section
         aria-labelledby="autopay-rights-heading"
         className="liquid-glass-card rounded-[20px] border border-black/15 p-5 sm:p-7 mb-8 space-y-4"
@@ -39,16 +39,16 @@ export function GuidesPage() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/65">
-              Know your AutoPay rights
+              Good to know
             </p>
             <h2
               id="autopay-rights-heading"
               className="font-display font-bold text-[20px] sm:text-[22px] text-black mt-0.5"
             >
-              Digital Payments – E-mandate Framework, 2026
+              Your automatic payment rights in India
             </h2>
             <p className="text-[12.5px] text-black/65 mt-0.5">
-              Effective April 21, 2026 · Summary for Indian recurring payments
+              Simple summary of how automatic payments work for Indian users
             </p>
           </div>
         </div>
@@ -57,19 +57,19 @@ export function GuidesPage() {
           <li className="flex items-start gap-2.5">
             <span className="mt-2 h-1.5 w-1.5 rounded-full bg-black shrink-0" aria-hidden="true" />
             <span>
-              Recurring payments up to <strong className="font-mono">₹15,000</strong> go through without per-cycle OTP/AFA (higher <strong className="font-mono">₹1,00,000</strong> limit applies only to insurance premiums, mutual fund SIPs, and credit card bill payments).
+              Payments up to <strong className="font-mono">₹15,000</strong> can renew automatically without asking for an OTP every time (higher limit applies to insurance, mutual funds, and credit card bills).
             </span>
           </li>
           <li className="flex items-start gap-2.5">
             <span className="mt-2 h-1.5 w-1.5 rounded-full bg-black shrink-0" aria-hidden="true" />
             <span>
-              Issuers must send a pre-debit notification at least <strong>24 hours</strong> before charging (except FASTag and NCMC auto-replenish) with an opt-out option, plus a post-debit notification.
+              Your bank or UPI app must notify you at least <strong>24 hours</strong> before charging you, giving you time to pause or cancel.
             </span>
           </li>
           <li className="flex items-start gap-2.5">
             <span className="mt-2 h-1.5 w-1.5 rounded-full bg-black shrink-0" aria-hidden="true" />
             <span>
-              E-mandates are <strong>free for customers</strong>, must have a specified <strong>validity period</strong>, and withdrawing or modifying a mandate requires <strong>AFA (UPI PIN/OTP)</strong>.
+              Setting up or cancelling automatic payments is <strong>free</strong>, and cancelling requires your own UPI PIN or OTP.
             </span>
           </li>
         </ul>
@@ -101,7 +101,7 @@ export function GuidesPage() {
             No guide matches “{query.trim()}”.
           </p>
           <p className="text-[14px] text-black/70">
-            You can still use the general payment-rail steps below for any subscription.
+            You can still use the general cancel steps below for any app.
           </p>
           <button
             type="button"
@@ -150,10 +150,10 @@ export function GuidesPage() {
       <div className="liquid-glass-card rounded-[20px] p-5 sm:p-8 space-y-6">
         <div>
           <h2 className="font-display font-bold text-[22px] text-black mb-2">
-            General steps by payment rail
+            General steps by how you pay
           </h2>
           <p className="text-[14px] text-black/75 mb-5">
-            Pick how the subscription is billed to see where the mandate lives and how to revoke it.
+            Pick how you pay to see where to go and how to cancel it.
           </p>
 
           <PaymentMethodTabs value={method} onChange={setMethod} className="mb-5" />

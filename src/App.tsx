@@ -1,5 +1,5 @@
 import { type ComponentType, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type AppSectionKey, AppSectionTabs } from './components/AppShell';
+import { AppSectionKey, AppSectionTabs } from './components/AppShell';
 import { DashboardCornerControl } from './components/DashboardCornerControl';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
@@ -13,6 +13,7 @@ import {
   getLoadedRouteComponent,
   type LazyPageKey,
   loadRouteComponent,
+  prefetchRoute,
   scheduleIdlePrefetch,
 } from './lib/routePrefetch';
 import { HomePage } from './pages/HomePage';
@@ -130,14 +131,6 @@ function getRouteKey(r: RouteState): string {
   return `${r.page}:${r.id}`;
 }
 
-function getAppSection(page: PageKey): AppSectionKey | null {
-  if (page === 'dashboard' || page === 'sub') return 'dashboard';
-  if (page === 'calendar') return 'calendar';
-  if (page === 'reminders') return 'reminders';
-  if (page === 'profile') return 'profile';
-  return null;
-}
-
 function scrollToHomeHash(hash: string, behavior: ScrollBehavior) {
   if (hash === '#home' || hash === '#' || hash === '' || hash === '#/home') {
     window.scrollTo({ top: 0, behavior });
@@ -236,6 +229,14 @@ function getInitialNavSnapshot(): HistoryNavSnapshot {
   return { hash, entryId, isTraversal: false };
 }
 
+function getAppSection(page: PageKey): AppSectionKey | null {
+  if (page === 'dashboard' || page === 'sub') return 'dashboard';
+  if (page === 'calendar') return 'calendar';
+  if (page === 'reminders') return 'reminders';
+  if (page === 'profile') return 'profile';
+  return null;
+}
+
 function resolvePageComponent(page: PageKey): ComponentType<any> | null {
   if (page === 'home') return HomePage;
   return getLoadedRouteComponent(page);
@@ -288,9 +289,22 @@ function AppContent() {
     };
   }, []);
 
-  // Preload secondary page chunks during browser idle time.
+  // Preload the likely next page during idle time and prefetch links on hover/touch.
   useEffect(() => {
-    return scheduleIdlePrefetch();
+    const cancelIdle = scheduleIdlePrefetch();
+    const onIntent = (e: Event) => {
+      const target = e.target as Element | null;
+      const link = target?.closest?.('a[href^="#/"]') as HTMLAnchorElement | null;
+      const href = link?.getAttribute('href');
+      if (href) prefetchRoute(href);
+    };
+    document.addEventListener('pointerover', onIntent, { passive: true });
+    document.addEventListener('touchstart', onIntent, { passive: true });
+    return () => {
+      cancelIdle();
+      document.removeEventListener('pointerover', onIntent);
+      document.removeEventListener('touchstart', onIntent);
+    };
   }, []);
 
   // Continuously record scroll position for the active history entry when idle.
@@ -517,35 +531,49 @@ function AppContent() {
         ? Promise.resolve(HomePage)
         : loadRouteComponent(nextRoute.page);
 
-    // Load the next route's chunk first so the current page stays visible on slow networks.
-    void loadPromise
-      .then((Comp) => {
-        if (navRequestIdRef.current !== requestId) return;
+    const commitRoute = (Comp: ComponentType<any>) => {
+      if (navRequestIdRef.current !== requestId) return;
+      setLoadErrorRoute(null);
+      displayedRouteRef.current = nextRoute;
+      setDisplayedRoute(nextRoute);
+      setLoadedComponent(() => Comp);
+      setStage(reducedMotion ? 'idle' : 'enter');
+      queueScrollForNextRoute('instant' as ScrollBehavior);
+      setRenderTick((t) => t + 1);
+    };
 
-        const commitRoute = () => {
+    if (reducedMotion || loadErrorRoute) {
+      void loadPromise
+        .then(commitRoute)
+        .catch(() => {
           if (navRequestIdRef.current !== requestId) return;
-          setLoadErrorRoute(null);
           displayedRouteRef.current = nextRoute;
           setDisplayedRoute(nextRoute);
-          setLoadedComponent(() => Comp);
-          setStage(reducedMotion ? 'idle' : 'enter');
-          queueScrollForNextRoute('instant' as ScrollBehavior);
-          setRenderTick((t) => t + 1);
-        };
+          setLoadErrorRoute(nextRoute);
+          setLoadedComponent(null);
+          setStage('idle');
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        });
+      return;
+    }
 
-        if (reducedMotion || loadErrorRoute) {
-          commitRoute();
-          return;
-        }
+    // Start the exit animation and chunk fetch in parallel so we never wait longer than PAGE_EXIT_MS once ready.
+    setStage('exit');
+    const exitDelay = new Promise<void>((resolve) => {
+      exitTimerRef.current = window.setTimeout(() => {
+        exitTimerRef.current = null;
+        resolve();
+      }, PAGE_EXIT_MS);
+    });
 
-        setStage('exit');
-        exitTimerRef.current = window.setTimeout(() => {
-          exitTimerRef.current = null;
-          commitRoute();
-        }, PAGE_EXIT_MS);
-      })
+    void Promise.all([loadPromise, exitDelay])
+      .then(([Comp]) => commitRoute(Comp))
       .catch(() => {
         if (navRequestIdRef.current !== requestId) return;
+        if (exitTimerRef.current !== null) {
+          window.clearTimeout(exitTimerRef.current);
+          exitTimerRef.current = null;
+        }
         displayedRouteRef.current = nextRoute;
         setDisplayedRoute(nextRoute);
         setLoadErrorRoute(nextRoute);
@@ -570,11 +598,9 @@ function AppContent() {
   };
 
   const { page, id } = displayedRoute;
+  const appSection = getAppSection(page);
   const displayedKey = getRouteKey(displayedRoute);
   const ActiveComponent = loadedComponent;
-  const displayedSection = getAppSection(page);
-  const pendingSection = getAppSection(getRouteFromLocation(nav.hash).page);
-  const activeAppSection = displayedSection ? (pendingSection ?? displayedSection) : null;
 
   const renderPage = () => {
     if (loadErrorRoute) {
@@ -639,9 +665,7 @@ function AppContent() {
         <Navbar />
 
         <main className="min-h-[100dvh]">
-          {!loadErrorRoute && activeAppSection && (
-            <AppSectionTabs active={activeAppSection} />
-          )}
+          {appSection && <AppSectionTabs active={appSection} />}
           <div
             key={`${displayedKey}:${retryCount}`}
             className="page-stage"

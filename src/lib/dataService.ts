@@ -31,12 +31,12 @@ import { getDb, handleFirestoreError, OperationType } from './firebase';
 
 let fsPromise: Promise<{
   db: Awaited<ReturnType<typeof getDb>>;
-  fs: typeof import('firebase/firestore');
+  fs: typeof import('firebase/firestore/lite');
 }> | null = null;
 
 function loadFirestore() {
   if (!fsPromise) {
-    fsPromise = Promise.all([getDb(), import('firebase/firestore')]).then(([db, fs]) => ({
+    fsPromise = Promise.all([getDb(), import('firebase/firestore/lite')]).then(([db, fs]) => ({
       db,
       fs,
     }));
@@ -384,22 +384,18 @@ export async function createSubscription(
     proofNote?: string;
   }
 ): Promise<string> {
-  // Enforce the 100-subscription cap using an aggregate count query to minimize read quota.
+  // Enforce the 100-subscription cap with a bounded query.
   const countPath = `users/${uid}/subscriptions`;
   const { db, fs } = await loadFirestore();
   let existingCount = 0;
   try {
     const countQuery = fs.query(
       fs.collection(db, 'users', uid, 'subscriptions'),
-      fs.where('ownerId', '==', uid)
+      fs.where('ownerId', '==', uid),
+      fs.limit(MAX_SUBSCRIPTIONS)
     );
-    if (typeof fs.getCountFromServer === 'function') {
-      const countSnap = await fs.getCountFromServer(countQuery);
-      existingCount = countSnap.data().count;
-    } else {
-      const existingSnap = await fs.getDocs(fs.query(countQuery, fs.limit(MAX_SUBSCRIPTIONS)));
-      existingCount = existingSnap.size;
-    }
+    const existingSnap = await fs.getDocs(countQuery);
+    existingCount = existingSnap.size;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, countPath);
   }
@@ -412,7 +408,7 @@ export async function createSubscription(
     throw new Error('Please enter a valid subscription name.');
   }
   if (!isValidIsoDate(input.nextRenewalDate)) {
-    throw new Error('Please choose a valid renewal or trial end date (YYYY-MM-DD).');
+    throw new Error('Date must use YYYY-MM-DD format.');
   }
 
   const subId = makeId('sub');
@@ -584,7 +580,7 @@ export async function updateSubscriptionDetails(
     throw new Error('Please enter a valid subscription name.');
   }
   if (!isValidIsoDate(input.nextRenewalDate)) {
-    throw new Error('Please choose a valid renewal or trial end date (YYYY-MM-DD).');
+    throw new Error('Date must use YYYY-MM-DD format.');
   }
   const rail: PaymentRail = input.paymentRail ?? payViaToPaymentRail(input.payVia);
 

@@ -57,9 +57,9 @@ interface DashboardPageProps {
 }
 
 const BTN_PRIMARY =
-  'liquid-glass-cta inline-flex items-center justify-center gap-2 rounded-[14px] px-5 py-3 text-[15px] font-medium text-white cursor-pointer disabled:opacity-60';
+  'liquid-glass-cta inline-flex items-center justify-center rounded-[12px] px-5 py-2.5 text-[14px] font-medium text-white cursor-pointer disabled:opacity-60';
 const BTN_SUBTLE =
-  'liquid-glass-btn-subtle inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer disabled:opacity-60';
+  'liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer disabled:opacity-60';
 
 interface SubscriptionRowProps {
   sub: Subscription;
@@ -97,14 +97,11 @@ const SubscriptionRow = memo(function SubscriptionRow({
   const cycleText = formatCycleLabel(sub.billingCycle, sub.billingIntervalMonths);
 
   return (
-    <li className="py-4 space-y-3">
+    <li className="py-4 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <a href={`#/sub/${sub.id}`} className="min-w-0 flex-1 group">
-          <span className="flex flex-wrap items-center gap-1.5 font-semibold text-black group-hover:underline underline-offset-4 transition-colors">
+          <span className="flex flex-wrap items-center gap-2 font-semibold text-[16px] text-black group-hover:underline underline-offset-4 transition-colors">
             <span className="truncate">{sub.name}</span>
-            <span className="text-[10px] uppercase tracking-[0.04em] font-semibold border border-black/20 bg-black/[0.03] text-black px-1.5 py-0.5 rounded-[5px]">
-              {railBadge}
-            </span>
             {sub.trial && !cancelled && (
               <span className="text-[10px] uppercase tracking-[0.04em] font-semibold accent-yellow-soft px-1.5 py-0.5 rounded-[5px]">
                 Trial{trialInfo ? ` · ${trialInfo.countdownLabel}` : ''}
@@ -116,57 +113,60 @@ const SubscriptionRow = memo(function SubscriptionRow({
               </span>
             )}
             {priceRise && (
-              <span className="text-[10px] uppercase tracking-[0.04em] font-semibold border border-black/30 bg-white px-1.5 py-0.5 rounded-[5px] text-black">
-                <span className="font-mono">+{formatMoney(priceRise.extraPerYear, currency)}</span>/yr
+              <span className="text-[10px] uppercase tracking-[0.04em] font-semibold border border-black/25 bg-white px-1.5 py-0.5 rounded-[5px] text-black">
+                +<span className="font-mono">{formatMoney(priceRise.extraPerYear, currency)}</span>/yr
               </span>
             )}
           </span>
           <span
-            className={`block text-[12px] mt-0.5 ${
-              status.urgent ? 'font-bold text-black underline underline-offset-2' : 'text-black/70'
+            className={`block text-[13px] mt-0.5 ${
+              status.urgent ? 'font-semibold text-black underline underline-offset-2' : 'text-black'
             }`}
           >
             {trialInfo ? trialInfo.warningText : status.text}
           </span>
-          <span className="block text-[11px] text-black/60 mt-0.5 truncate">
-            Revoke: {railRevokePath}
+          <span className="block text-[11.5px] text-black/65 mt-0.5">
+            {railBadge} · {railRevokePath}
           </span>
         </a>
 
-        <div className="text-right shrink-0">
-          <span className="block font-mono font-semibold tabular-nums text-black">
-            {formatMoney(sub.amount, currency)}
-            <span className="font-sans text-[11.5px] font-normal text-black/65"> {cycleText}</span>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <span className="text-right">
+            <span className="block font-mono font-semibold text-[16px] tabular-nums text-black">
+              {formatMoney(sub.amount, currency)}
+            </span>
+            <span className="block text-[11px] uppercase tracking-[0.04em] text-black/70">
+              {cycleText}
+            </span>
+            <span className="block font-mono text-[10.5px] text-black/60 tabular-nums">
+              {formatMoney(monthlyAmt, currency)}/mo · {formatMoney(annualAmt, currency)}/yr
+            </span>
           </span>
-          <span className="block font-mono text-[11px] text-black/65 tabular-nums">
-            <span className="text-black font-medium">{formatMoney(monthlyAmt, currency)}</span>/mo ·{' '}
-            {formatMoney(annualAmt, currency)}/yr
-          </span>
-        </div>
 
-        <a href={guideHref} className={BTN_SUBTLE}>
-          Guide
-        </a>
+          <a href={guideHref} className={BTN_SUBTLE}>
+            Guide
+          </a>
 
-        <button
-          type="button"
-          disabled={isBusy}
-          className={BTN_SUBTLE}
-          onClick={() => onToggleCancel(sub.id, cancelled, sub.amount)}
-        >
-          {cancelled ? 'Restore' : 'I cancelled'}
-        </button>
-
-        {isExpiredTrial(sub) && (
           <button
             type="button"
             disabled={isBusy}
             className={BTN_SUBTLE}
-            onClick={() => onKeepTrial(sub.id, sub.amount)}
+            onClick={() => onToggleCancel(sub.id, cancelled, sub.amount)}
           >
-            I kept it
+            {cancelled ? 'Restore' : 'I cancelled'}
           </button>
-        )}
+
+          {isExpiredTrial(sub) && (
+            <button
+              type="button"
+              disabled={isBusy}
+              className={BTN_PRIMARY}
+              onClick={() => onKeepTrial(sub.id, sub.amount)}
+            >
+              I kept it
+            </button>
+          )}
+        </div>
       </div>
 
       {!cancelled && (
@@ -317,9 +317,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
         try {
           toggleLocalSubscriptionCancelled(subId, !currentlyCancelled, amount);
           await refreshUserData();
-          setStatusMsg(
-            currentlyCancelled ? 'Restored subscription.' : 'Marked as cancelled.'
-          );
+          setStatusMsg(currentlyCancelled ? 'Subscription restored.' : 'Marked as cancelled.');
         } catch (err) {
           setStatusMsg(err instanceof Error ? err.message : 'Could not update subscription status.');
         }
@@ -446,7 +444,6 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
     }
   };
 
-  const greetingName = user ? profile?.displayName || user.displayName || '' : profile?.displayName || '';
   const nextCancelInfo = useMemo(() => {
     if (!nextCancelSub) return null;
     const cDate = cancelByDate(nextCancelSub);
@@ -462,24 +459,26 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
     return { cDate, countdown, urgent: diff <= 3, trial: getTrialCountdown(nextCancelSub) };
   }, [nextCancelSub]);
 
+  const greetingName = (profile?.displayName || user?.displayName || '').split(' ')[0];
+
   return (
     <AppShell
       active="dashboard"
-      title={greetingName ? `Hello, ${greetingName}` : 'Your dashboard'}
-      intro="Soonest payments come first. Tap any entry for details, proof and cancellation steps."
+      title={greetingName ? `Hi, ${greetingName}` : 'Your subscriptions'}
+      intro="Soonest cancel-by date first. Click any entry for steps, proof and price memory."
     >
       {isLocalMode && (
-        <div className="liquid-glass-card rounded-[20px] p-4 sm:p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="liquid-glass-card rounded-[20px] p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[14px] font-medium text-black">
-              <strong>Saved on this device</strong> — no account needed.
+            <p className="text-[14px] font-semibold text-black">
+              Saved automatically on this device
             </p>
-            <p className="text-[12px] text-black/75 mt-0.5">
-              Export a JSON backup anytime in Profile, or sign in to sync across devices.
+            <p className="text-[12.5px] text-black/70 mt-0.5">
+              Sign in whenever you want your list synced automatically across your phone and laptop.
             </p>
           </div>
           <a href="#/profile" className={BTN_SUBTLE}>
-            Backup &amp; sync
+            Sync &amp; settings
           </a>
         </div>
       )}
@@ -487,9 +486,9 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
       {!isLocalMode && <VerifyEmailBanner />}
 
       {!isLocalMode && legacyCount > 0 && user?.emailVerified && (
-        <div className="liquid-glass-card rounded-[20px] p-5 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="liquid-glass-card rounded-[20px] p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
           <p className="text-[14px] text-black">
-            Found <strong className="text-black">{legacyCount}</strong> saved item{legacyCount === 1 ? '' : 's'} in this browser from the preview. Import them to sync with your cloud account?
+            Found <strong className="text-black">{legacyCount}</strong> older item{legacyCount === 1 ? '' : 's'} saved on this device. Import them into your synced ByeFee account?
           </p>
           <button
             type="button"
@@ -724,11 +723,11 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
                 {dueSoonItems.length > 0 ? ` (${dueSoonItems.length})` : ''}
               </h2>
               <p className="text-[11px] text-black mt-0.5">
-                In-app alert only — use your calendar (.ics) for phone or desktop notifications.
+                Add these dates to your phone calendar to get reminder alerts.
               </p>
             </div>
             <a href="#/reminders" className={BTN_SUBTLE}>
-              Export calendar (.ics)
+              Get calendar alerts
             </a>
           </div>
 
@@ -826,7 +825,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
       )}
 
       {statusMsg && (
-        <p role="status" className="text-[14px] font-medium text-black mb-4">
+        <p role="status" className="text-[13px] font-medium text-black mb-4">
           {statusMsg}
         </p>
       )}
@@ -871,7 +870,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
                 Start tracking your recurring payments
               </h2>
               <p className="text-[14px] text-black/70 leading-[1.55]">
-                No login required. Everything stays private on this device with exact AutoPay revoke instructions and dual calendar alarms.
+                No login needed. Everything saves automatically in your browser with simple step-by-step cancel help and renewal reminders.
               </p>
             </div>
             <div>
@@ -884,7 +883,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
             </div>
             <div className="pt-2 space-y-2.5 max-w-2xl mx-auto">
               <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/60">
-                One-tap India presets
+                Quick add popular apps
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {INDIAN_QUICK_ADD_APPS.map((app) => (

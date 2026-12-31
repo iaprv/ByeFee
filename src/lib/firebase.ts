@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import type { Firestore } from 'firebase/firestore';
+import type { Firestore } from 'firebase/firestore/lite';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
@@ -11,8 +11,8 @@ async function testConnection(db: Firestore): Promise<void> {
   if (connectionTested) return;
   connectionTested = true;
   try {
-    const { doc, getDocFromServer } = await import('firebase/firestore');
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    const { doc, getDoc } = await import('firebase/firestore/lite');
+    await getDoc(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.error('Please check your Firebase configuration.');
@@ -22,7 +22,7 @@ async function testConnection(db: Firestore): Promise<void> {
 
 export function getDb(): Promise<Firestore> {
   if (!dbPromise) {
-    dbPromise = import('firebase/firestore').then(({ getFirestore }) => {
+    dbPromise = import('firebase/firestore/lite').then(({ getFirestore }) => {
       const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
       void testConnection(db);
       return db;

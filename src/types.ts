@@ -177,65 +177,74 @@ export interface PaymentRailMeta {
   steps: string[];
 }
 
+export const PAYMENT_RAIL_LABELS: Record<PaymentRail, string> = {
+  'UPI AutoPay': 'UPI AutoPay',
+  'Card e-mandate': 'Card Auto-Debit',
+  'Google Play': 'Google Play',
+  'Apple Subscriptions': 'Apple App Store',
+  'Netbanking SI': 'Bank Auto-Debit',
+  'Direct Billing': 'App / Website',
+};
+
 export const PAYMENT_RAIL_META: Record<PaymentRail, PaymentRailMeta> = {
   'UPI AutoPay': {
     where: 'Inside your UPI app',
-    revokePath: 'UPI app → Profile → Autopay → Select merchant → Pause/Revoke',
+    revokePath: 'UPI app → Profile → Autopay → Select app → Pause or Revoke',
     steps: [
-      'Open the UPI app used to approve AutoPay (PhonePe, GPay, Paytm, or BHIM).',
-      'Go to Profile → Autopay / Mandates.',
-      'Select this merchant and tap Pause or Revoke mandate (approve with UPI PIN).',
-      'Also cancel inside the service’s own app or website and save proof.',
+      'Open the UPI app you used (PhonePe, GPay, Paytm, or BHIM).',
+      'Go to Profile → Autopay.',
+      'Select this app and tap Pause or Revoke, then enter your UPI PIN.',
+      'Also cancel inside the app itself and save a screenshot.',
     ],
   },
   'Card e-mandate': {
-    where: 'Card issuer portal / SIHub',
-    revokePath: 'Card app / NetBanking → E-mandates / Recurring payments → Cancel',
+    where: 'Your bank or card app',
+    revokePath: 'Bank app → Cards → Auto-debit → Stop',
     steps: [
-      'Open your bank’s card app or Internet Banking (or issuer e-mandate portal).',
-      'Go to E-mandates / Standing Instructions / Recurring Payments.',
-      'Find this merchant and revoke or cancel the mandate (OTP/AFA required).',
-      'Also cancel inside the merchant’s billing settings and save confirmation.',
+      'Open your bank’s app or website.',
+      'Go to Cards → Auto-debit / Standing instructions.',
+      'Find this app and tap Stop (confirm with OTP).',
+      'Also cancel inside the app itself and save a screenshot.',
     ],
   },
   'Google Play': {
     where: 'Google Play Store',
     revokePath: 'Play Store → Profile → Payments & subscriptions → Subscriptions',
     steps: [
-      'Open Google Play Store and tap your profile icon.',
+      'Open Google Play Store and tap your profile picture.',
       'Go to Payments & subscriptions → Subscriptions.',
-      'Select this subscription and tap Cancel subscription.',
+      'Select this app and tap Cancel subscription.',
       'Save the confirmation email or screenshot.',
     ],
   },
   'Apple Subscriptions': {
-    where: 'iOS / Apple ID Settings',
-    revokePath: 'iOS Settings → Apple ID → Subscriptions → Cancel',
+    where: 'iPhone / iPad Settings',
+    revokePath: 'Settings → Apple ID → Subscriptions → Cancel',
     steps: [
-      'Open iPhone/iPad Settings and tap your name (Apple ID).',
+      'Open iPhone or iPad Settings and tap your name at the top.',
       'Tap Subscriptions.',
-      'Select this subscription and tap Cancel Subscription.',
-      'Save a screenshot showing the expiry date.',
+      'Select this app and tap Cancel Subscription.',
+      'Save a screenshot showing the end date.',
     ],
   },
   'Netbanking SI': {
-    where: 'Bank NetBanking',
-    revokePath: 'NetBanking → Payments → Standing Instructions / Auto-debit → Stop',
+    where: 'Your NetBanking or bank app',
+    revokePath: 'NetBanking → Payments → Standing Instructions → Cancel',
     steps: [
-      'Log in to your bank’s NetBanking portal or mobile banking app.',
-      'Open Payments / BillPay → Standing Instructions or Auto-debit mandates.',
-      'Select this merchant and choose Delete / Cancel / Stop SI (verify with OTP).',
-      'Keep the reference number or confirmation screenshot.',
+      'Log in to your bank app or NetBanking portal.',
+      'Go to Payments or BillPay → Standing Instructions / Auto-debit.',
+      'Select this app and tap Stop or Cancel (confirm with OTP).',
+      'Save the confirmation screenshot or SMS.',
     ],
   },
   'Direct Billing': {
-    where: 'Merchant website / app',
-    revokePath: 'Merchant app/site → Account / Billing → Cancel plan',
+    where: 'The app or website itself',
+    revokePath: 'App or website → Account → Cancel subscription',
     steps: [
-      'Sign in to the merchant’s website or app directly.',
-      'Open Account, Membership, or Billing settings and cancel auto-renewal.',
-      'If no button exists, email support requesting written cancellation.',
-      'Save the confirmation reply or screenshot as proof.',
+      'Open the app or website and sign in.',
+      'Go to Account or Billing and turn off auto-renew.',
+      'If there is no cancel button, message their support team to cancel.',
+      'Save their reply or screenshot as proof.',
     ],
   },
 };
@@ -282,6 +291,10 @@ export function getPaymentRail(
   return payViaToPaymentRail(sub.payVia);
 }
 
+export function getPaymentRailLabel(rail: PaymentRail): string {
+  return PAYMENT_RAIL_LABELS[rail] ?? rail;
+}
+
 export function formatPaymentRailBadge(
   sub: Pick<Subscription, 'payVia' | 'paymentRail' | 'upiApp'>
 ): string {
@@ -289,7 +302,7 @@ export function formatPaymentRailBadge(
   if (rail === 'UPI AutoPay' && sub.upiApp) {
     return `UPI AutoPay · ${sub.upiApp}`;
   }
-  return rail;
+  return getPaymentRailLabel(rail);
 }
 
 export function isPaymentRail(val: unknown): val is PaymentRail {
@@ -724,7 +737,6 @@ export function downloadIcsReminders(
   const stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
   const today = getTodayStart();
 
-  // Always include 72h (decision window) and 24h (final cancel/skip window) alarms.
   const extraLeadDays = Array.from(
     new Set(
       leadDays
@@ -757,19 +769,17 @@ export function downloadIcsReminders(
     const rail = getPaymentRail(s);
     const meta = PAYMENT_RAIL_META[rail];
     const railDetail = formatPaymentRailBadge(s);
-    const mandateLine = s.mandateRef ? `Mandate ref: ${s.mandateRef}` : '';
     const summaryLabel = s.trial
       ? `ByeFee: ${s.name} trial ends (${formatMoney(s.amount, currency)})`
-      : `ByeFee: ${s.name} renews (${formatMoney(s.amount, currency)})`;
+      : `ByeFee: ${s.name} renewal (${formatMoney(s.amount, currency)})`;
 
     return payDates.flatMap((payDate) => {
       const end = new Date(payDate.getFullYear(), payDate.getMonth(), payDate.getDate() + 1);
       const baseMsg = formatReminderMessage(s, hinglish, currency, payDate);
       const descLines = [
         baseMsg,
-        `Payment rail: ${railDetail}`,
-        ...(mandateLine ? [mandateLine] : []),
-        `How to cancel/revoke: ${meta.revokePath}`,
+        `Paid via: ${railDetail}`,
+        `Cancel path: ${meta.revokePath}`,
         ...meta.steps.map((step, i) => `${i + 1}. ${step}`),
       ];
       const desc = descLines.join('\n');
@@ -777,21 +787,21 @@ export function downloadIcsReminders(
       const decisionAlarm = [
         'BEGIN:VALARM',
         'ACTION:DISPLAY',
-        `DESCRIPTION:${escapeIcs(`72h decision window — ${s.name} (${railDetail}): ${meta.revokePath}`)}`,
+        `DESCRIPTION:${escapeIcs(`Decision (3d left) — ${s.name} (${railDetail}): ${meta.revokePath}`)}`,
         'TRIGGER:-PT72H',
         'END:VALARM',
       ];
       const finalAlarm = [
         'BEGIN:VALARM',
         'ACTION:DISPLAY',
-        `DESCRIPTION:${escapeIcs(`24h final cancel/skip window — ${s.name} (${railDetail}): ${meta.revokePath}`)}`,
+        `DESCRIPTION:${escapeIcs(`Final chance (1d left) — ${s.name} (${railDetail}): ${meta.revokePath}`)}`,
         'TRIGGER:-PT24H',
         'END:VALARM',
       ];
       const extraAlarms = extraLeadDays.flatMap((days) => [
         'BEGIN:VALARM',
         'ACTION:DISPLAY',
-        `DESCRIPTION:${escapeIcs(`${days}d reminder — ${baseMsg}`)}`,
+        `DESCRIPTION:${escapeIcs(`${days}d before — ${baseMsg}`)}`,
         `TRIGGER:-PT${days * 24}H`,
         'END:VALARM',
       ]);
@@ -853,15 +863,16 @@ export function buildComplaintDraft(
     return dateToIso(dt);
   };
 
+  const railLabel = formatPaymentRailBadge(sub);
   const cancelledPhrase = sub.cancelledOn
     ? ` on ${formatDisplayDate(new Date(sub.cancelledOn))}`
     : '';
   const refLine = options.transactionRef?.trim()
     ? `Transaction / UTR reference: ${options.transactionRef.trim()}`
-    : 'Transaction / UTR reference: [add if shown in your bank or UPI app]';
+    : 'Transaction / UTR reference: [add from your bank or UPI receipt if available]';
   const proofLine = options.proofRef?.trim()
-    ? `Cancellation proof file (saved on my device): ${options.proofRef.trim()}`
-    : 'Cancellation proof: [attach your screenshot or confirmation email]';
+    ? `Proof on file: ${options.proofRef.trim()}`
+    : 'Proof on file: [attach your cancellation screenshot or confirmation email]';
 
   const d0 = addDays(0);
   const d3 = addDays(3);
@@ -873,47 +884,47 @@ export function buildComplaintDraft(
       label: 'Day 0 — Send complaint',
       isoDate: d0,
       displayDate: formatDisplayDate(d0),
-      note: `Email or raise a ticket with ${sub.name} and attach your cancellation proof.`,
+      note: `Email or message ${sub.name} support and attach your cancellation proof.`,
     },
     {
-      label: 'Day 3 — First follow-up',
+      label: 'Day 3 — Chase reply',
       isoDate: d3,
       displayDate: formatDisplayDate(d3),
-      note: `If ${sub.name} has not replied or confirmed a refund, reply on the same thread asking for an update.`,
+      note: `If ${sub.name} has not responded, reply to the same thread asking for written confirmation.`,
     },
     {
-      label: 'Day 7 — Bank / UPI dispute',
+      label: 'Day 7 — Escalate to bank / app',
       isoDate: d7,
       displayDate: formatDisplayDate(d7),
-      note: `If unresolved, raise a dispute in your ${sub.payVia} app, card issuer, or bank using the complaint thread and proof.`,
+      note: `If still unresolved, raise a dispute in ${railLabel} or with your bank using the proof & reference.`,
     },
     {
-      label: 'Day 30 — Ombudsman review',
+      label: 'Day 30 — RBI Ombudsman',
       isoDate: d30,
       displayDate: formatDisplayDate(d30),
-      note: 'If a regulated bank or UPI dispute is still unresolved after 30 days, check RBI Integrated Ombudsman (cms.rbi.org.in).',
+      note: 'If your bank has not resolved the complaint within 30 days, file online at cms.rbi.org.in.',
     },
   ];
 
-  const subject = `Charged after cancellation: ${sub.name} (${formatMoney(sub.amount, currency)})`;
+  const subject = `Refund request: charged after cancelling ${sub.name} (${formatMoney(sub.amount, currency)})`;
   const body = [
     `Subject: ${subject}`,
     '',
     'Hello,',
     '',
-    `I cancelled my ${sub.name} (${sub.billingCycle}) subscription${cancelledPhrase}. I was still charged ${formatMoney(sub.amount, currency)} on ${formatDisplayDate(chargeIso)} through ${sub.payVia}.`,
+    `I cancelled my ${sub.name} (${formatCycleLabel(sub.billingCycle, sub.billingIntervalMonths)}) subscription${cancelledPhrase}. However, I was still charged ${formatMoney(sub.amount, currency)} on ${formatDisplayDate(chargeIso)} via ${railLabel}.`,
     '',
     refLine,
     proofLine,
     '',
-    'Please stop any future recurring charges immediately and refund this amount to my original payment method. Please confirm in writing with a ticket/reference number.',
+    'Please stop any further automatic debits and refund this charge to the original payment method. Please confirm in writing once processed.',
     '',
-    'If I do not receive a confirmation within 3 days, I will follow up on this request and, if unresolved after 7 days, escalate the charge through my bank or payment app.',
+    'If I do not hear back within 3 days, I will follow up, and after 7 days I will raise a formal dispute with my bank / payment provider.',
     '',
     'Thank you.',
     '',
     '---',
-    'Personal follow-up schedule (remove before sending):',
+    'Follow-up schedule (remove before sending):',
     ...followUps.map((f) => `- ${f.displayDate}: ${f.label} — ${f.note}`),
   ].join('\n');
 

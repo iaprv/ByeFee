@@ -22,7 +22,7 @@ export function CalendarSection({ onAdd }: CalendarSectionProps) {
           See when money leaves
         </h2>
         <p className="text-[16px] leading-[1.6] text-black">
-          Every renewal and free trial end date from your list, mapped day by day. Export a .ics file for calendar alerts.
+          Every renewal and free trial end date from your list, mapped day by day. Add them to your phone calendar for alerts.
         </p>
       </div>
 

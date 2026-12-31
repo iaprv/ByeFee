@@ -76,7 +76,7 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
     const ok = downloadIcsReminders(subscriptions, leadDays, hinglish, currency);
     setExportStatus(
       ok
-        ? 'Exported .ics with 72h & 24h alarms, payment rail, and revoke instructions.'
+        ? 'Downloaded your calendar file with 3-day and 1-day alerts and cancel steps.'
         : 'Add an upcoming subscription or trial first.'
     );
   };
@@ -125,7 +125,7 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
           className={BTN_PRIMARY}
         >
           <CalendarPlus className="w-4 h-4" aria-hidden="true" />
-          <span>Export .ics</span>
+          <span>Add to calendar</span>
         </button>
       </div>
 

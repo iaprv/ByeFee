@@ -27,7 +27,7 @@ const STRUGGLES = [
 const PRINCIPLES = [
   {
     title: 'Cancel-by dates first',
-    body: 'See which trial or autopay needs attention next instead of digging through bank statements or app store menus.',
+    body: 'See which trial or autopay is coming up next instead of searching bank messages.',
   },
   {
     title: 'Honest trial follow-ups',
@@ -47,7 +47,7 @@ export function AboutPage() {
   return (
     <AppShell
       title="About ByeFee"
-      intro="Built by Apoorv Singh, a first-year student who kept forgetting free trials and surprise autopay charges."
+      intro="Built by Apoorv Singh, a first-year student who kept forgetting free trials and surprise autopays."
     >
       <section aria-label="Creator story" className={`${CARD} mb-6`}>
         <div className="grid md:grid-cols-[240px_1fr] gap-6 sm:gap-8 items-start">
@@ -56,6 +56,10 @@ export function AboutPage() {
               <img
                 src="/assets/aistudio/doodle_beard_slant_mouth_299674d3.png"
                 alt="Apoorv Singh"
+                width={96}
+                height={96}
+                loading="lazy"
+                decoding="async"
                 className="apoorv-pfp-img w-full h-full object-cover object-center scale-[2.25] select-none pointer-events-none"
                 draggable={false}
               />
@@ -82,13 +86,13 @@ export function AboutPage() {
             <p>
               My biggest headache wasn&apos;t paying for apps I actually used. It was memorizing
               when a free trial was about to turn into a paid plan, or forgetting which autopays
-              were still quietly running in the background. By the time a renewal alert showed up,
+              were still quietly running in the background. By the time a debit message showed up,
               the money had already left my account.
             </p>
             <p>
               I tried keeping mental notes and messy lists, and I didn&apos;t want to connect my
-              inbox or bank details to another app just to avoid one renewal charge. So I built
-              ByeFee—a straightforward, private place to keep every trial, autopay, cancel-by
+              inbox or bank details to another app just to avoid one charge. So I built
+              ByeFee—a simple, private place to keep every trial, autopay, cancel-by
               date, and monthly budget in one calm view.
             </p>
           </div>

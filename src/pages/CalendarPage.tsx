@@ -1,4 +1,3 @@
-import { CalendarPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AppShell } from '../components/AppShell';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
@@ -12,9 +11,9 @@ import {
 } from '../types';
 
 const BTN_SUBTLE =
-  'liquid-glass-btn-subtle inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer';
+  'liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer';
 const BTN_PRIMARY =
-  'liquid-glass-cta inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-white cursor-pointer disabled:opacity-60';
+  'liquid-glass-cta inline-flex items-center justify-center rounded-[12px] px-5 py-2.5 text-[14px] font-medium text-white cursor-pointer disabled:opacity-60';
 
 export function CalendarPage() {
   const { isLocalMode, dataLoading, dataError, profile, reminders, subscriptions, refreshUserData } = useAuth();
@@ -55,7 +54,7 @@ export function CalendarPage() {
     const ok = downloadIcsReminders(subscriptions, leadDays, hinglish, currency);
     setExportStatus(
       ok
-        ? 'Exported .ics with 72h & 24h alarms, payment rail, and revoke instructions.'
+        ? 'Downloaded your calendar file with 3-day and 1-day alerts and cancel steps.'
         : 'Add an upcoming subscription or trial first.'
     );
   };
@@ -64,7 +63,7 @@ export function CalendarPage() {
     <AppShell
       active="calendar"
       title="Payment calendar"
-      intro="See which days money will leave your account. Export .ics for 72h decision & 24h cancel alarms."
+      intro="See which days money will leave your account, and save reminders to your phone calendar."
     >
       {!isLocalMode && <VerifyEmailBanner />}
 
@@ -75,8 +74,7 @@ export function CalendarPage() {
           disabled={subscriptions.length === 0}
           className={BTN_PRIMARY}
         >
-          <CalendarPlus className="w-4 h-4" aria-hidden="true" />
-          <span>Export .ics (72h &amp; 24h alarms)</span>
+          Add to my calendar
         </button>
         {exportStatus && (
           <p role="status" className="text-[13px] font-medium text-black">
@@ -180,27 +178,23 @@ export function CalendarPage() {
             events.map((ev, idx) => (
               <li
                 key={`${ev.sub.id}-${ev.day}-${idx}`}
-                className="flex items-center justify-between gap-4 py-3 text-[14px]"
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[14px]"
               >
                 <a
                   href={`#/sub/${ev.sub.id}`}
-                  className="text-black hover:underline underline-offset-4 transition-colors truncate"
+                  className="text-black hover:underline underline-offset-4 transition-colors"
                 >
                   <span className="font-mono font-semibold text-black mr-2 tabular-nums">
                     {ev.day}{' '}
                     {currentMonthDate.toLocaleDateString('en-IN', { month: 'short' })}
                   </span>
                   {ev.sub.name}
-                  <span className="ml-2 text-[10px] uppercase tracking-[0.04em] border border-black/20 px-1.5 py-0.5 rounded-[5px] text-black/75">
+                  <span className="ml-2 text-[11.5px] text-black/65">
                     {formatPaymentRailBadge(ev.sub)}
                   </span>
-                  {ev.sub.trial && (
-                    <span className="ml-2 text-[10px] uppercase px-1.5 py-0.5 rounded-[5px] accent-yellow-soft font-semibold">
-                      Trial ends
-                    </span>
-                  )}
+                  {ev.sub.trial ? ' · Free trial ends' : ''}
                 </a>
-                <span className="font-mono font-semibold text-black tabular-nums shrink-0">
+                <span className="font-mono font-medium text-black tabular-nums">
                   {formatMoney(ev.sub.amount, currency)}
                 </span>
               </li>

@@ -1,4 +1,5 @@
 import { GUIDE_PAY_METHODS, type GuidePayMethod } from '../data/guides';
+import { getPaymentRailLabel } from '../types';
 import { GlassSegments } from './GlassSegments';
 
 interface PaymentMethodTabsProps {
@@ -12,10 +13,10 @@ export function PaymentMethodTabs({ value, onChange, className = '' }: PaymentMe
 
   return (
     <div className={className}>
-      {/* On small phones and narrow tablets, show all 6 payment rails in a crisp grid so nothing clips. */}
+      {/* On small phones and narrow tablets, show all payment options in a crisp grid so nothing clips. */}
       <div
         role="tablist"
-        aria-label="Payment rail"
+        aria-label="How you pay"
         className="grid grid-cols-2 sm:grid-cols-3 gap-2 lg:hidden"
       >
         {GUIDE_PAY_METHODS.map((opt) => {
@@ -33,7 +34,7 @@ export function PaymentMethodTabs({ value, onChange, className = '' }: PaymentMe
                   : 'liquid-glass-btn-subtle text-black'
               }`}
             >
-              {opt}
+              {getPaymentRailLabel(opt)}
             </button>
           );
         })}
@@ -44,8 +45,8 @@ export function PaymentMethodTabs({ value, onChange, className = '' }: PaymentMe
         <GlassSegments
           variant="ink"
           sounds
-          ariaLabel="Payment rail"
-          items={GUIDE_PAY_METHODS.map((opt) => ({ key: opt, label: opt }))}
+          ariaLabel="How you pay"
+          items={GUIDE_PAY_METHODS.map((opt) => ({ key: opt, label: getPaymentRailLabel(opt) }))}
           activeIndex={activeIdx}
           onSelect={(idx) => onChange(GUIDE_PAY_METHODS[idx])}
         />

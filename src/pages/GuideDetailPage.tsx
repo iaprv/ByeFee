@@ -28,7 +28,7 @@ export function GuideDetailPage({ slug, onAdd }: GuideDetailPageProps) {
     return (
       <AppShell
         title="Guide not found"
-        intro="We don’t have a specific guide for that address yet. Browse all guides or use our general payment-rail checklists."
+        intro="We don’t have a specific guide for that address yet. Browse all guides or follow our general cancel steps."
       >
         <div className="flex flex-wrap gap-3">
           <a href="#/guides" className={BTN_PRIMARY}>
@@ -73,14 +73,14 @@ export function GuideDetailPage({ slug, onAdd }: GuideDetailPageProps) {
       <div className="liquid-glass-card rounded-[20px] p-5 sm:p-8 space-y-6">
         <div>
           <h2 className="font-display font-bold text-[21px] text-black mb-3">
-            Choose payment rail
+            How do you pay for it?
           </h2>
           <PaymentMethodTabs value={method} onChange={setMethod} />
         </div>
 
         <div className="rounded-[14px] border border-black/15 bg-black/[0.03] p-4 space-y-1">
           <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/65">
-            Where mandate lives · {railMeta.where}
+            Where to cancel · {railMeta.where}
           </p>
           <p className="text-[14px] font-medium text-black">
             {railMeta.revokePath}
@@ -89,7 +89,7 @@ export function GuideDetailPage({ slug, onAdd }: GuideDetailPageProps) {
 
         <div>
           <h3 className="font-display font-bold text-[19px] text-black mb-3">
-            General steps ({method})
+            Steps to cancel
           </h3>
           <ol className="list-decimal pl-5 space-y-2.5 text-[15px] leading-[1.6] text-black">
             {steps.map((step) => (
@@ -114,7 +114,7 @@ export function GuideDetailPage({ slug, onAdd }: GuideDetailPageProps) {
 
         <div className="border-t border-black/[0.1] pt-5 space-y-2 text-[13px] text-black">
           <p>
-            <strong>Before you finish:</strong> save a screenshot or confirmation email showing the plan is cancelled or the AutoPay mandate is stopped.
+            <strong>Before you finish:</strong> save a screenshot or email showing the subscription is cancelled.
           </p>
           <p className="text-[12px]">
             General guidance only. ByeFee is not affiliated with {guide.name} and does not invent or verify app-specific pricing or menus.

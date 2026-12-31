@@ -74,6 +74,7 @@ interface SilkBackgroundProps {
 const SILK_PERIOD = (40 * Math.PI) / 0.3;
 const FRAME_INTERVAL_MS = 1000 / 30;
 const SCROLL_IDLE_MS = 140;
+const USER_IDLE_MS = 12000;
 
 const VERTEX_SHADER = `
 attribute vec2 a_pos;
@@ -333,12 +334,18 @@ export function SilkBackground({
     let rafId: number | null = null;
     let disposed = false;
     let isScrolling = false;
+    let isIdle = false;
     let scrollIdleTimer: number | null = null;
+    let userIdleTimer: number | null = null;
+    let viewW = Math.max(1, window.innerWidth);
+    let viewH = Math.max(1, window.innerHeight);
 
     const resize = () => {
+      viewW = Math.max(1, window.innerWidth);
+      viewH = Math.max(1, window.innerHeight);
       const dpr = Math.min(window.devicePixelRatio || 1, 0.75);
-      const width = Math.max(1, Math.floor(window.innerWidth * dpr));
-      const height = Math.max(1, Math.floor(window.innerHeight * dpr));
+      const width = Math.max(1, Math.floor(viewW * dpr));
+      const height = Math.max(1, Math.floor(viewH * dpr));
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -404,7 +411,7 @@ export function SilkBackground({
 
     const tick = (now: number) => {
       rafId = null;
-      if (disposed || document.hidden || isScrolling) return;
+      if (disposed || document.hidden || isScrolling || isIdle) return;
       if (now - lastRender >= FRAME_INTERVAL_MS - 1) {
         lastRender = now;
         drawFrame(now);
@@ -415,13 +422,33 @@ export function SilkBackground({
     };
 
     const ensureLoop = () => {
-      if (disposed || document.hidden || isScrolling || rafId !== null) return;
+      if (disposed || document.hidden || isScrolling || isIdle || rafId !== null) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
+    const resetUserIdle = () => {
+      const wasIdle = isIdle;
+      isIdle = false;
+      if (userIdleTimer !== null) {
+        window.clearTimeout(userIdleTimer);
+      }
+      userIdleTimer = window.setTimeout(() => {
+        userIdleTimer = null;
+        isIdle = true;
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }, USER_IDLE_MS);
+      if (wasIdle) {
+        ensureLoop();
+      }
+    };
+
     wakeLoopRef.current = () => {
       if (disposed) return;
+      resetUserIdle();
       if (reduceMotion) {
         drawFrame(performance.now());
       } else {
@@ -431,8 +458,9 @@ export function SilkBackground({
 
     const onPointerMove = (e: PointerEvent) => {
       if (!tiltLight || e.pointerType === 'touch') return;
-      const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5;
-      const ny = e.clientY / Math.max(1, window.innerHeight) - 0.5;
+      resetUserIdle();
+      const nx = e.clientX / viewW - 0.5;
+      const ny = e.clientY / viewH - 0.5;
       // Mirrors TiltSource's soft tanh falloff.
       targetLightX = 0.42 * Math.tanh(nx * 1.6);
       targetLightY = 0.42 * Math.tanh(ny * 1.6);
@@ -448,6 +476,7 @@ export function SilkBackground({
 
     const onResize = () => {
       resize();
+      resetUserIdle();
       drawFrame(performance.now());
       ensureLoop();
     };
@@ -472,6 +501,7 @@ export function SilkBackground({
     };
 
     const onScroll = () => {
+      resetUserIdle();
       if (!isScrolling) {
         isScrolling = true;
         if (rafId !== null) {
@@ -490,12 +520,19 @@ export function SilkBackground({
       }, SCROLL_IDLE_MS);
     };
 
+    const onActivity = () => {
+      resetUserIdle();
+    };
+
     resize();
+    resetUserIdle();
     drawFrame(performance.now());
     ensureLoop();
 
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('keydown', onActivity, { passive: true });
+    window.addEventListener('pointerdown', onActivity, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
     reduceMotionQuery.addEventListener('change', onReduceMotionChange);
     if (tiltLight) {
@@ -508,8 +545,11 @@ export function SilkBackground({
       wakeLoopRef.current = null;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (scrollIdleTimer !== null) window.clearTimeout(scrollIdleTimer);
+      if (userIdleTimer !== null) window.clearTimeout(userIdleTimer);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('keydown', onActivity);
+      window.removeEventListener('pointerdown', onActivity);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       reduceMotionQuery.removeEventListener('change', onReduceMotionChange);
       if (tiltLight) {

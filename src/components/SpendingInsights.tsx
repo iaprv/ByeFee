@@ -196,7 +196,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
               Spending insights
             </h2>
             <p className="text-[12px] text-black/65 mt-0.5">
-              Normalized from weekly, monthly, quarterly, 6-month, yearly, or custom cycles.
+              Converted to monthly and yearly totals from your billing schedule.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[13px]">

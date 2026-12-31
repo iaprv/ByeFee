@@ -1,36 +1,52 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppShell } from '../components/AppShell';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
-import {
-  buildExportPayload,
-  createSubscription,
-  getLegacyLocalData,
-  importLegacyLocalData,
-  MAX_SUBSCRIPTIONS,
-  saveReminderSettings,
-  updateUserProfile,
-} from '../lib/dataService';
+import { buildExportPayload, updateUserProfile } from '../lib/dataService';
 import {
   buildLocalExportPayload,
   deleteAllLocalData,
-  importValidatedBackupToLocal,
   updateLocalProfile,
-  validateAndParseBackupJson,
 } from '../lib/localDataService';
-import { CURRENCIES, CurrencyCode, downloadFile } from '../types';
+import {
+  CURRENCIES,
+  CurrencyCode,
+  downloadFile,
+  formatCycleLabel,
+  formatDisplayDate,
+  getPaymentRail,
+  getPaymentRailLabel,
+  getTodayIso,
+  isSubCancelled,
+} from '../types';
 
 const CARD = 'liquid-glass-card rounded-[20px] p-6 sm:p-8';
 const BTN_PRIMARY =
-  'liquid-glass-cta inline-flex items-center justify-center gap-2 rounded-[14px] px-5 py-3 text-[15px] font-medium text-white cursor-pointer disabled:opacity-60';
+  'liquid-glass-cta inline-flex items-center justify-center rounded-[12px] px-5 py-2.5 text-[14px] font-medium text-white cursor-pointer disabled:opacity-60';
 const BTN_SUBTLE =
-  'liquid-glass-btn-subtle inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer disabled:opacity-60';
+  'liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer disabled:opacity-60';
 const INPUT_CLASS =
-  'metallic-input mt-1.5 w-full rounded-[12px] px-4 py-2.5 text-[14px] font-normal';
+  'metallic-input mt-1.5 w-full rounded-[12px] px-3.5 py-2.5 text-[14px] font-normal text-black';
+
+function csvCell(val: string | number | boolean | undefined): string {
+  const str = String(val ?? '');
+  return `"${str.replace(/"/g, '""')}"`;
+}
 
 export function ProfilePage() {
-  const { user, isLocalMode, profile, subscriptions, refreshUserData, signOut, deleteAccount } = useAuth();
+  const {
+    user,
+    isLocalMode,
+    profile,
+    subscriptions,
+    syncStatus,
+    lastSyncedAt,
+    refreshUserData,
+    signOut,
+    deleteAccount,
+  } = useAuth();
+
   const [displayName, setDisplayName] = useState('');
   const [currency, setCurrency] = useState<CurrencyCode>('INR');
   const [monthlyBudget, setMonthlyBudget] = useState('5000');
@@ -38,11 +54,9 @@ export function ProfilePage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
-  const [legacyCount, setLegacyCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setDisplayName(profile?.displayName || user?.displayName || '');
@@ -50,12 +64,7 @@ export function ProfilePage() {
     setMonthlyBudget(String(profile?.monthlyBudget ?? 5000));
   }, [profile, user]);
 
-  useEffect(() => {
-    const legacy = getLegacyLocalData();
-    setLegacyCount(Array.isArray(legacy?.subs) ? legacy.subs.length : 0);
-  }, []);
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg('');
     setErrorMsg('');
@@ -64,7 +73,7 @@ export function ProfilePage() {
     const cleanBudget = Math.max(0, Number(monthlyBudget) || 0);
 
     if (!isLocalMode && user && !user.emailVerified) {
-      setErrorMsg('Verify your email before updating synced profile settings.');
+      setErrorMsg('Please verify your email address before saving synced profile settings.');
       return;
     }
 
@@ -85,16 +94,15 @@ export function ProfilePage() {
       }
       await refreshUserData();
       setEditing(false);
-      setStatusMsg('Profile updated.');
-    } catch (err) {
-      console.error(err);
-      setErrorMsg(err instanceof Error ? err.message : 'Could not update profile.');
+      setStatusMsg('Settings saved.');
+    } catch {
+      setErrorMsg('Could not save settings. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleExportJson = async () => {
+  const handleDownloadCsv = async () => {
     setBusy(true);
     setStatusMsg('');
     setErrorMsg('');
@@ -103,155 +111,38 @@ export function ProfilePage() {
         isLocalMode || !user
           ? buildLocalExportPayload()
           : await buildExportPayload(user.uid);
-      downloadFile('byefee-data.json', JSON.stringify(payload, null, 2), 'application/json');
-      setStatusMsg(
-        isLocalMode
-          ? 'Exported JSON backup of your local ByeFee data.'
-          : 'Exported JSON backup of your account data.'
-      );
-    } catch (err) {
-      console.error(err);
-      setErrorMsg('Could not export your data right now.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleExportCsv = async () => {
-    setBusy(true);
-    setStatusMsg('');
-    setErrorMsg('');
-    try {
-      const payload =
-        isLocalMode || !user
-          ? buildLocalExportPayload()
-          : await buildExportPayload(user.uid);
-      const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const header = ['Name', 'Category', 'Amount', 'Cycle', 'Trial', 'PayVia', 'NextDate', 'Status', 'Plan', 'ProofRef'];
-      const rows = payload.subscriptions.map((s) =>
+      const header = [
+        'Name',
+        'Category',
+        'Amount',
+        'Currency',
+        'How often',
+        'Next payment date',
+        'Paid with',
+        'Status',
+        'Free trial',
+      ].join(',');
+      const rows = payload.subscriptions.map((sub) =>
         [
-          s.name,
-          s.category,
-          s.amount,
-          s.billingCycle,
-          s.trial ? 'yes' : 'no',
-          s.payVia,
-          s.nextRenewalDate,
-          s.status,
-          s.plan,
-          s.proofRef,
-        ]
-          .map(escape)
-          .join(',')
+          csvCell(sub.name),
+          csvCell(sub.category),
+          csvCell(sub.amount),
+          csvCell(payload.profile?.currency || profile?.currency || 'INR'),
+          csvCell(formatCycleLabel(sub.billingCycle, sub.billingIntervalMonths)),
+          csvCell(formatDisplayDate(sub.nextRenewalDate)),
+          csvCell(getPaymentRailLabel(getPaymentRail(sub))),
+          csvCell(isSubCancelled(sub) ? 'Cancelled' : 'Active'),
+          csvCell(sub.trial ? 'Yes' : 'No'),
+        ].join(',')
       );
-      downloadFile('byefee-subscriptions.csv', [header.join(','), ...rows].join('\n'), 'text/csv');
-      setStatusMsg('Exported CSV spreadsheet.');
-    } catch (err) {
-      console.error(err);
-      setErrorMsg('Could not export CSV right now.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setStatusMsg('');
-    setErrorMsg('');
-
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg('Backup file is too large (max 5 MB).');
-      e.target.value = '';
-      return;
-    }
-
-    if (!isLocalMode && user && !user.emailVerified) {
-      setErrorMsg('Verify your email before importing data into your synced account.');
-      e.target.value = '';
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const rawText = await file.text();
-      const validated = validateAndParseBackupJson(rawText);
-
-      if (isLocalMode || !user) {
-        const count = importValidatedBackupToLocal(validated);
-        await refreshUserData();
-        setStatusMsg(
-          `Restored ${count} subscription${count === 1 ? '' : 's'} from your JSON backup on this device.`
-        );
-      } else {
-        const available = Math.max(0, MAX_SUBSCRIPTIONS - subscriptions.length);
-        const toAdd = validated.subscriptions.slice(0, available);
-        let imported = 0;
-        for (const item of toAdd) {
-          await createSubscription(user.uid, {
-            name: item.name,
-            category: item.category,
-            amount: item.amount,
-            billingCycle: item.billingCycle,
-            ...(item.billingIntervalMonths ? { billingIntervalMonths: item.billingIntervalMonths } : {}),
-            nextRenewalDate: item.nextRenewalDate,
-            status: item.status,
-            trial: item.trial,
-            payVia: item.payVia,
-            ...(item.paymentRail ? { paymentRail: item.paymentRail } : {}),
-            ...(item.upiApp ? { upiApp: item.upiApp } : {}),
-            ...(item.mandateRef ? { mandateRef: item.mandateRef } : {}),
-            ...(item.upiCapType ? { upiCapType: item.upiCapType } : {}),
-            ...(item.mandateValidUntil ? { mandateValidUntil: item.mandateValidUntil } : {}),
-            plan: item.plan,
-            cancelledOn: item.cancelledOn,
-            paymentMethod: item.paymentMethod,
-            vendorUrl: item.vendorUrl,
-            cancelSteps: item.cancelSteps,
-            notes: item.notes,
-            reminderDaysBefore: item.reminderDaysBefore,
-            proofRef: item.proofRef,
-            proofDate: item.proofDate,
-            proofNote: item.proofNote,
-          });
-          imported += 1;
-        }
-        if (validated.reminders) {
-          await saveReminderSettings({ ...validated.reminders, uid: user.uid });
-        }
-        await refreshUserData();
-        const skipped = validated.subscriptions.length - imported;
-        setStatusMsg(
-          skipped > 0
-            ? `Imported ${imported} subscription${imported === 1 ? '' : 's'} (${skipped} skipped due to the 100-item limit).`
-            : `Imported ${imported} subscription${imported === 1 ? '' : 's'} into your synced account.`
-        );
-      }
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Could not import this JSON file. Please check that it is a valid ByeFee backup.'
+      downloadFile(
+        `byefee-subscriptions-${getTodayIso()}.csv`,
+        [header, ...rows].join('\n'),
+        'text/csv;charset=utf-8'
       );
-    } finally {
-      setBusy(false);
-      if (importInputRef.current) importInputRef.current.value = '';
-    }
-  };
-
-  const handleImportLegacy = async () => {
-    if (!user || !user.emailVerified) return;
-    setBusy(true);
-    setStatusMsg('');
-    setErrorMsg('');
-    try {
-      const count = await importLegacyLocalData(user.uid);
-      await refreshUserData();
-      setLegacyCount(0);
-      setStatusMsg(`Imported ${count} item${count === 1 ? '' : 's'} into your account.`);
-    } catch (err) {
-      console.error(err);
-      setErrorMsg('Could not import browser data.');
+      setStatusMsg('Downloaded your subscription list for Excel or Google Sheets.');
+    } catch {
+      setErrorMsg('Could not download your list right now.');
     } finally {
       setBusy(false);
     }
@@ -265,11 +156,9 @@ export function ProfilePage() {
       await deleteAllLocalData();
       await refreshUserData();
       setConfirmDelete(false);
-      setLegacyCount(0);
-      setStatusMsg('Deleted all local ByeFee data and proof files from this device.');
-    } catch (err) {
-      console.error(err);
-      setErrorMsg('Could not clear all local data.');
+      setStatusMsg('All saved browser data was cleared from this device.');
+    } catch {
+      setErrorMsg('Could not clear browser data.');
     } finally {
       setBusy(false);
     }
@@ -284,7 +173,7 @@ export function ProfilePage() {
     setStatusMsg('');
     setErrorMsg('');
     if (usesPassword && !usesGoogle && !deletePassword) {
-      setDeleteError('Enter your password to confirm it’s you.');
+      setDeleteError('Enter your password to confirm.');
       return;
     }
     setBusy(true);
@@ -298,82 +187,86 @@ export function ProfilePage() {
         code === 'auth/invalid-credential' ||
         code === 'auth/missing-password'
       ) {
-        setDeleteError('Incorrect password. Nothing was deleted.');
+        setDeleteError('Wrong password. Nothing was deleted.');
       } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setDeleteError('Google verification was cancelled. Nothing was deleted.');
+        setDeleteError('Confirmation cancelled. Nothing was deleted.');
       } else if (code === 'auth/popup-blocked') {
-        setDeleteError('Popup was blocked by your browser. Allow popups and try again.');
+        setDeleteError('Pop-up blocked. Allow pop-ups to confirm account deletion.');
       } else if (code === 'auth/requires-recent-login') {
         setDeleteError('Please sign out and sign in again before deleting your account.');
       } else {
-        setDeleteError('Could not verify and delete your account. Nothing was deleted.');
+        setDeleteError('Could not delete account right now. Nothing was deleted.');
       }
       setBusy(false);
     }
   };
 
+  const syncLine =
+    syncStatus === 'synced'
+      ? `Synced automatically${lastSyncedAt ? ` · Last updated ${new Date(lastSyncedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}`
+      : syncStatus === 'syncing'
+        ? 'Syncing changes…'
+        : syncStatus === 'offline'
+          ? 'Offline — showing your saved browser copy'
+          : 'Saved automatically in this browser';
+
   return (
     <AppShell
       active="profile"
-      title="Profile & data"
-      intro="Manage your preferences, download JSON backups, import saved data, or install ByeFee on your device."
+      title="Profile & settings"
+      intro="Everything saves automatically in your browser. Sign in if you want your list synced across devices."
     >
       {!isLocalMode && <VerifyEmailBanner />}
 
-      <div className="space-y-5">
+      <div className="space-y-6">
+        {isLocalMode && (
+          <div className={CARD}>
+            <h2 className="font-display font-bold text-[20px] text-black mb-1.5">
+              Sync across your devices
+            </h2>
+            <p className="text-[14.5px] leading-[1.6] text-black/80 mb-4 max-w-[60ch]">
+              Right now your list is saved automatically in this browser. Sign in with Google or email to back it up and keep it synced on your phone and laptop.
+            </p>
+            <a href="#/auth" className={BTN_PRIMARY}>
+              Sign in to sync
+            </a>
+          </div>
+        )}
+
         <div className={CARD}>
           {!editing ? (
             <>
-              <p className="font-display font-bold text-[22px] text-black">
-                {profile?.displayName || user?.displayName || 'Local workspace'}
-              </p>
-              <p className="text-[13px] text-black mt-0.5 mb-1">
-                {isLocalMode ? 'Saved privately in this browser (no account required)' : user?.email}
-              </p>
-              <p className="text-[12px] text-black mb-6">
-                Currency: {profile?.currency || 'INR'} · Monthly budget:{' '}
-                <span className="font-mono">{profile?.monthlyBudget ?? 5000}</span> ·{' '}
-                {subscriptions.length} saved plan{subscriptions.length === 1 ? '' : 's'}
-                {!isLocalMode ? ' · Synced with your ByeFee account' : ''}
-              </p>
+              <div className="mb-6 space-y-1">
+                <p className="font-display font-bold text-[20px] text-black">
+                  {profile?.displayName || user?.displayName || 'Your workspace'}
+                </p>
+                <p className="text-[14px] text-black/75">
+                  {isLocalMode ? 'Browser storage' : user?.email}
+                </p>
+                <p className="text-[13px] text-black/70">{syncLine}</p>
+                <p className="text-[13.5px] text-black pt-1">
+                  Currency: <strong>{profile?.currency || 'INR'}</strong> · Monthly budget:{' '}
+                  <strong className="font-mono">{profile?.monthlyBudget ?? 5000}</strong> · Saved:{' '}
+                  <strong>{subscriptions.length}</strong>
+                </p>
+              </div>
 
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2.5">
                 <button type="button" className={BTN_SUBTLE} onClick={() => setEditing(true)}>
-                  Edit preferences
+                  Edit settings
                 </button>
-                <button type="button" disabled={busy} className={BTN_SUBTLE} onClick={handleExportJson}>
-                  Export JSON
-                </button>
-                <label className={`${BTN_SUBTLE} ${busy ? 'opacity-60 pointer-events-none' : ''}`}>
-                  <span>Import JSON</span>
-                  <input
-                    ref={importInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    disabled={busy}
-                    onChange={(e) => void handleImportJsonFile(e)}
-                    className="sr-only"
-                  />
-                </label>
-                <button type="button" disabled={busy} className={BTN_SUBTLE} onClick={handleExportCsv}>
-                  Export CSV
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={BTN_SUBTLE}
+                  onClick={() => void handleDownloadCsv()}
+                >
+                  Download list (Excel/CSV)
                 </button>
                 <PWAInstallButton variant="card" />
-
                 {!isLocalMode && (
                   <button type="button" className={BTN_SUBTLE} onClick={() => void signOut()}>
-                    Log out
-                  </button>
-                )}
-
-                {!isLocalMode && legacyCount > 0 && user?.emailVerified && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className={BTN_SUBTLE}
-                    onClick={handleImportLegacy}
-                  >
-                    Import browser data ({legacyCount})
+                    Sign out
                   </button>
                 )}
 
@@ -388,24 +281,21 @@ export function ProfilePage() {
                       setDeleteError('');
                     }}
                   >
-                    {isLocalMode ? 'Delete all my data' : 'Delete account & data'}
+                    {isLocalMode ? 'Clear browser data' : 'Delete account & data'}
                   </button>
                 ) : isLocalMode ? (
                   <div className="w-full mt-2 rounded-[14px] border border-black bg-white p-4 space-y-3">
                     <p className="text-[14px] text-black font-medium">
-                      Permanently delete all subscriptions, reminder settings, and saved proof files from this browser?
+                      Clear all saved subscriptions and reminder preferences from this browser?
                     </p>
-                    <p className="text-[12.5px] text-black/75">
-                      Export a JSON backup first if you want a copy. This cannot be undone.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void handleDeleteLocalData()}
                         className={BTN_PRIMARY}
                       >
-                        {busy ? 'Deleting…' : 'Confirm & delete all data'}
+                        {busy ? 'Clearing…' : 'Yes, clear data'}
                       </button>
                       <button
                         type="button"
@@ -423,7 +313,7 @@ export function ProfilePage() {
                     className="w-full mt-2 rounded-[14px] border border-black bg-white p-4 space-y-3"
                   >
                     <p className="text-[14px] text-black font-medium">
-                      Confirm it’s you before we permanently delete your account and all saved subscriptions.
+                      Confirm your identity to permanently delete your synced account and data.
                     </p>
                     {usesPassword ? (
                       <label className="block text-[13px] font-medium text-black max-w-sm">
@@ -441,7 +331,7 @@ export function ProfilePage() {
                       </label>
                     ) : (
                       <p className="text-[13px] text-black">
-                        A Google sign-in window will open to verify your identity first. Nothing is deleted if you cancel.
+                        A Google window will open to confirm it is you. Nothing is deleted if you cancel.
                       </p>
                     )}
                     {deleteError && (
@@ -449,17 +339,13 @@ export function ProfilePage() {
                         {deleteError}
                       </p>
                     )}
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <button
-                        type="submit"
-                        disabled={busy}
-                        className={BTN_PRIMARY}
-                      >
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button type="submit" disabled={busy} className={BTN_PRIMARY}>
                         {busy
-                          ? 'Verifying & deleting…'
+                          ? 'Deleting…'
                           : usesGoogle && !usesPassword
-                            ? 'Verify with Google & delete'
-                            : 'Confirm & delete everything'}
+                            ? 'Confirm with Google & delete'
+                            : 'Delete account'}
                       </button>
                       <button
                         type="button"
@@ -479,8 +365,8 @@ export function ProfilePage() {
               </div>
             </>
           ) : (
-            <form onSubmit={handleSaveProfile} className="grid sm:grid-cols-2 gap-4 max-w-xl text-black">
-              <label className="text-[13px] font-medium sm:col-span-2">
+            <form onSubmit={handleSave} className="grid sm:grid-cols-2 gap-4 max-w-xl text-[13px] font-medium text-black">
+              <label className="sm:col-span-2">
                 Display name (optional)
                 <input
                   type="text"
@@ -492,7 +378,7 @@ export function ProfilePage() {
                 />
               </label>
 
-              <label className="text-[13px] font-medium">
+              <label>
                 Currency
                 <select
                   value={currency}
@@ -507,7 +393,7 @@ export function ProfilePage() {
                 </select>
               </label>
 
-              <label className="text-[13px] font-medium">
+              <label>
                 Monthly budget
                 <input
                   type="number"
@@ -519,9 +405,9 @@ export function ProfilePage() {
                 />
               </label>
 
-              <div className="sm:col-span-2 flex flex-wrap gap-3 pt-2">
+              <div className="sm:col-span-2 flex flex-wrap gap-2.5 pt-2">
                 <button type="submit" disabled={busy} className={BTN_PRIMARY}>
-                  {busy ? 'Saving…' : 'Save preferences'}
+                  {busy ? 'Saving…' : 'Save settings'}
                 </button>
                 <button type="button" className={BTN_SUBTLE} onClick={() => setEditing(false)}>
                   Cancel
@@ -531,33 +417,16 @@ export function ProfilePage() {
           )}
 
           {statusMsg && (
-            <p role="status" className="text-[13px] mt-4 font-medium text-black">
+            <p role="status" className="text-[13.5px] mt-4 font-medium text-black">
               {statusMsg}
             </p>
           )}
           {errorMsg && (
-            <p
-              role="alert"
-              className="text-[13px] mt-4 font-medium text-black border border-black bg-white rounded-[10px] px-3 py-2"
-            >
+            <p role="alert" className="text-[13.5px] mt-4 font-medium text-black underline underline-offset-2">
               {errorMsg}
             </p>
           )}
         </div>
-
-        {isLocalMode && (
-          <div className={CARD}>
-            <h2 className="font-display font-bold text-[19px] text-black mb-1.5">
-              Optional cloud sync
-            </h2>
-            <p className="text-[14px] leading-[1.55] text-black mb-4">
-              ByeFee works completely offline and locally on this device. If you ever want to sync across phones and laptops, you can sign in with Google or email anytime.
-            </p>
-            <a href="#/auth" className={BTN_SUBTLE}>
-              Sign in for cross-device sync
-            </a>
-          </div>
-        )}
       </div>
     </AppShell>
   );

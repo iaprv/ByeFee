@@ -33,25 +33,91 @@ export function WalletHero({ onAdd }: WalletHeroProps) {
     if (!el) return;
 
     let cancelled = false;
-    import('../lib/wallet3d')
-      .then(({ mountWallet }) => {
-        if (cancelled || !hostRef.current) return;
-        const ctrl = mountWallet(hostRef.current, {
-          onOpenChange: setIsOpen,
-          onSelect: setSelected,
-          onExpandChange: setExpanded,
-          onAdd: (name) => onAddRef.current(name),
+    let started = false;
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+    let observer: IntersectionObserver | null = null;
+
+    const cleanupTriggers = () => {
+      observer?.disconnect();
+      observer = null;
+      if (idleId !== null && 'cancelIdleCallback' in window && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+        idleId = null;
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+      el.removeEventListener('pointerenter', loadNow);
+      el.removeEventListener('pointerdown', loadNow);
+      el.removeEventListener('touchstart', loadNow);
+      el.removeEventListener('focus', loadNow);
+      window.removeEventListener('load', scheduleWhenVisible);
+    };
+
+    const loadNow = () => {
+      if (cancelled || started) return;
+      started = true;
+      cleanupTriggers();
+      import('../lib/wallet3d')
+        .then(({ mountWallet }) => {
+          if (cancelled || !hostRef.current) return;
+          const ctrl = mountWallet(hostRef.current, {
+            onOpenChange: setIsOpen,
+            onSelect: setSelected,
+            onExpandChange: setExpanded,
+            onAdd: (name) => onAddRef.current(name),
+          });
+          ctrlRef.current = ctrl;
+          setStatus('ready');
+        })
+        .catch((err) => {
+          console.warn('3D wallet could not start', err);
+          if (!cancelled) setStatus('failed');
         });
-        ctrlRef.current = ctrl;
-        setStatus('ready');
-      })
-      .catch((err) => {
-        console.warn('3D wallet could not start', err);
-        if (!cancelled) setStatus('failed');
-      });
+    };
+
+    let isVisible = !('IntersectionObserver' in window);
+
+    const scheduleWhenVisible = () => {
+      if (cancelled || started || !isVisible) return;
+      if (document.readyState !== 'complete') {
+        window.addEventListener('load', scheduleWhenVisible, { once: true });
+        return;
+      }
+      if ('requestIdleCallback' in window && typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(loadNow, { timeout: 1200 });
+      } else {
+        timerId = window.setTimeout(loadNow, 180);
+      }
+    };
+
+    el.addEventListener('pointerenter', loadNow, { passive: true, once: true });
+    el.addEventListener('pointerdown', loadNow, { passive: true, once: true });
+    el.addEventListener('touchstart', loadNow, { passive: true, once: true });
+    el.addEventListener('focus', loadNow, { once: true });
+
+    if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            isVisible = true;
+            observer?.disconnect();
+            observer = null;
+            scheduleWhenVisible();
+          }
+        },
+        { rootMargin: '120px' }
+      );
+      observer.observe(el);
+    } else {
+      scheduleWhenVisible();
+    }
 
     return () => {
       cancelled = true;
+      cleanupTriggers();
       ctrlRef.current?.dispose();
       ctrlRef.current = null;
     };

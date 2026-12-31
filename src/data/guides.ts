@@ -29,14 +29,14 @@ export type GuidePayMethod = PaymentRail;
 export const GUIDE_PAY_METHODS: GuidePayMethod[] = [...PAYMENT_RAILS];
 
 export const MYUPI_NOTE = {
-  title: 'Check AutoPay mandates with MyUPI',
+  title: 'Check your active UPI AutoPay apps',
   intro:
-    'If you paid through UPI AutoPay, you can view and manage active mandates inside a supported UPI app without sharing any PIN or OTP with ByeFee.',
+    'If you pay through UPI, you can see and pause all active autopay mandates directly inside your UPI app — no PIN or OTP is ever shared with ByeFee.',
   steps: [
-    'Open a UPI app that offers NPCI’s MyUPI, such as BHIM, PhonePe, or Paytm.',
-    'Open MyUPI from the app’s help or AutoPay/Mandates section.',
-    'Review your active AutoPay mandates, find this merchant, and cancel any mandate you no longer need.',
-    'Also cancel inside the service’s own app or website, and save a confirmation screenshot.',
+    'Open your UPI app (PhonePe, Google Pay, Paytm, or BHIM).',
+    'Open Autopay or Automatic Payments from your profile or settings.',
+    'Select the app you want to stop and tap Pause or Revoke.',
+    'Also cancel inside the app itself, and save a screenshot as proof.',
   ],
 };
 
@@ -50,7 +50,7 @@ export function slugifyGuideName(name: string): string {
 }
 
 const DEFAULT_NOTE =
-  'General steps by payment rail. Exact menu labels differ by app version and device. Check the official app or payment settings and keep proof of cancellation.';
+  'General steps based on how you pay. Exact menu names can differ by app version. Double-check inside the app and save a screenshot after cancelling.';
 
 // Flip `verified: true` and update `lastChecked` after checking each app.
 const DEFAULT_LAST_CHECKED = 'Not checked yet';

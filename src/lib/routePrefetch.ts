@@ -39,22 +39,35 @@ const ROUTE_LOADERS: Record<LazyPageKey, () => Promise<{ default: ComponentType<
   notfound: () => import('../pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 };
 
-const IDLE_PREFETCH_ORDER: LazyPageKey[] = [
-  'dashboard',
-  'guides',
-  'guideDetail',
-  'calendar',
-  'reminders',
-  'about',
-  'help',
-  'contact',
-  'reportBug',
-  'auth',
-  'profile',
-  'sub',
-  'privacy',
-  'terms',
-];
+const IDLE_PREFETCH_ORDER: LazyPageKey[] = ['dashboard'];
+
+interface NetworkInfo {
+  saveData?: boolean;
+  effectiveType?: string;
+  downlink?: number;
+}
+
+function getConnection(): NetworkInfo | undefined {
+  if (typeof navigator === 'undefined') return undefined;
+  return (navigator as Navigator & { connection?: NetworkInfo }).connection;
+}
+
+function isVerySlowConnection(): boolean {
+  const conn = getConnection();
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g';
+}
+
+function shouldSkipIdlePrefetch(): boolean {
+  const conn = getConnection();
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  if (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g') {
+    return true;
+  }
+  return typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 1.5;
+}
 
 const loadedComponents = new Map<LazyPageKey, ComponentType<any>>();
 const inflightLoads = new Map<LazyPageKey, Promise<ComponentType<any>>>();
@@ -103,7 +116,7 @@ export function loadRouteComponent(key: LazyPageKey): Promise<ComponentType<any>
 
 export function prefetchRoute(hrefOrKey: string) {
   // Avoid bursting unbundled module requests through the dev preview proxy.
-  if (!import.meta.env.PROD) return;
+  if (!import.meta.env.PROD || isVerySlowConnection()) return;
   const key = resolveKey(hrefOrKey);
   if (!key || loadedComponents.has(key) || inflightLoads.has(key)) return;
   void loadRouteComponent(key).catch(() => {
@@ -113,11 +126,7 @@ export function prefetchRoute(hrefOrKey: string) {
 
 export function scheduleIdlePrefetch(): () => void {
   if (typeof window === 'undefined' || !import.meta.env.PROD) return () => {};
-
-  const nav = navigator as Navigator & {
-    connection?: { saveData?: boolean };
-  };
-  if (nav.connection?.saveData) return () => {};
+  if (shouldSkipIdlePrefetch()) return () => {};
 
   let cancelled = false;
   let idleHandle: number | null = null;
@@ -133,21 +142,13 @@ export function scheduleIdlePrefetch(): () => void {
   };
 
   const pumpNext = () => {
-    if (cancelled) return;
+    if (cancelled || shouldSkipIdlePrefetch()) return;
     while (idx < IDLE_PREFETCH_ORDER.length) {
       const key = IDLE_PREFETCH_ORDER[idx++];
       if (loadedComponents.has(key) || inflightLoads.has(key)) continue;
-      void loadRouteComponent(key)
-        .catch(() => {
-          // Ignore background prefetch errors.
-        })
-        .finally(() => {
-          if (!cancelled && idx < IDLE_PREFETCH_ORDER.length) {
-            timerHandle = window.setTimeout(() => {
-              if (!cancelled) requestIdle(pumpNext);
-            }, 600);
-          }
-        });
+      void loadRouteComponent(key).catch(() => {
+        // Ignore background prefetch errors.
+      });
       return;
     }
   };
@@ -156,7 +157,7 @@ export function scheduleIdlePrefetch(): () => void {
     if (cancelled) return;
     timerHandle = window.setTimeout(() => {
       if (!cancelled) requestIdle(pumpNext);
-    }, 900);
+    }, 1500);
   };
 
   if (document.readyState === 'complete') {

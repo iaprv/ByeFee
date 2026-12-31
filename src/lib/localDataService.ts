@@ -39,10 +39,19 @@ const LOCAL_MAX_SUBSCRIPTIONS_MSG =
 
 interface LocalStoreData {
   version: 2;
+  syncOwnerUid?: string;
   profile: UserProfile;
   reminders: ReminderSettings;
   subscriptions: Subscription[];
   events: Record<string, SubscriptionEvent[]>;
+}
+
+export function computeSubscriptionSyncKey(
+  sub: Pick<Subscription, 'name' | 'amount' | 'billingCycle' | 'nextRenewalDate'>
+): string {
+  const cleanName = sub.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const cleanAmt = Math.round(Number(sub.amount) * 100);
+  return `${cleanName}|${cleanAmt}|${sub.billingCycle}|${sub.nextRenewalDate}`;
 }
 
 function makeLocalId(prefix: string): string {
@@ -342,6 +351,7 @@ function readStore(): LocalStoreData {
 
     return {
       version: 2,
+      ...(typeof parsed.syncOwnerUid === 'string' ? { syncOwnerUid: parsed.syncOwnerUid } : {}),
       profile,
       reminders: normalizeLocalReminders(parsed.reminders),
       subscriptions: subscriptions.sort((a, b) => a.nextRenewalDate.localeCompare(b.nextRenewalDate)),
@@ -356,7 +366,7 @@ function writeStore(store: LocalStoreData): void {
   try {
     localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(store));
   } catch {
-    throw new Error('Browser storage is full or unavailable. Export a JSON backup to keep your data safe.');
+    throw new Error('Browser storage is full or blocked. Please free up space or check browser settings.');
   }
 }
 
@@ -386,16 +396,49 @@ function appendEvent(
 }
 
 export function loadLocalWorkspace(): {
+  syncOwnerUid?: string;
   profile: UserProfile;
   reminders: ReminderSettings;
   subscriptions: Subscription[];
 } {
   const store = readStore();
   return {
+    syncOwnerUid: store.syncOwnerUid,
     profile: store.profile,
     reminders: store.reminders,
     subscriptions: store.subscriptions,
   };
+}
+
+export function mirrorSyncedWorkspaceToLocal(input: {
+  ownerUid: string;
+  profile: UserProfile;
+  reminders: ReminderSettings;
+  subscriptions: Subscription[];
+}): void {
+  try {
+    const existing = readStore();
+    const store: LocalStoreData = {
+      version: 2,
+      syncOwnerUid: input.ownerUid,
+      profile: {
+        uid: LOCAL_UID,
+        displayName: sanitizeText(input.profile.displayName || '', 80),
+        email: '',
+        currency: isCurrencyCode(input.profile.currency) ? input.profile.currency : 'INR',
+        monthlyBudget: Math.max(0, Math.min(1000000, Number(input.profile.monthlyBudget) || 0)),
+      },
+      reminders: normalizeLocalReminders(input.reminders),
+      subscriptions: input.subscriptions
+        .slice(0, LOCAL_MAX_SUBSCRIPTIONS)
+        .map((s) => normalizeLocalSub(s.id, s as unknown as Record<string, unknown>))
+        .sort((a, b) => a.nextRenewalDate.localeCompare(b.nextRenewalDate)),
+      events: existing.syncOwnerUid === input.ownerUid ? existing.events : {},
+    };
+    writeStore(store);
+  } catch {
+    // Non-fatal: keep app running even if browser storage is blocked or full.
+  }
 }
 
 export function updateLocalProfile(updates: {

@@ -10,6 +10,17 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'prerender-home-html',
+        apply: 'build',
+        transformIndexHtml: {
+          order: 'pre',
+          handler(html: string) {
+            const heroHtml = `<div class="relative min-h-[100dvh] bg-[var(--bg-page)] text-black overflow-x-clip"><div class="relative z-10"><div class="sticky top-[max(12px,env(safe-area-inset-top))] sm:top-[20px] z-50 w-full px-3 sm:px-6 lg:px-10 pl-[62px] sm:pl-[86px] pr-[62px] sm:pr-[86px] pointer-events-none"><div class="max-w-[1220px] mx-auto relative pointer-events-auto"><header class="liquid-glass-nav h-[48px] sm:h-[56px] rounded-full pl-4 pr-2 sm:pl-6 sm:pr-2.5 flex items-center justify-between gap-2 sm:gap-4"><a href="#home" aria-label="ByeFee Home" class="inline-flex items-center shrink-0 py-1"><picture class="inline-flex items-center shrink-0"><source srcset="/assets/byefee-logo.webp" type="image/webp" /><img src="/assets/byefee-logo.png" alt="ByeFee" width="400" height="122" decoding="async" class="byefee-logo block w-auto select-none shrink-0 h-[19px] sm:h-[22px]" /></picture></a><a href="#/auth" class="liquid-glass-cta inline-flex items-center justify-center rounded-full px-4 h-9 text-[13px] font-medium">Login</a></header></div></div><main class="min-h-[100dvh]"><section id="home" class="max-w-[1600px] mx-auto px-5 sm:px-10 lg:px-16 xl:px-24 pt-8 sm:pt-14 lg:pt-16 pb-8 sm:pb-10 min-h-[calc(100dvh-76px)] flex flex-col justify-between gap-10"><div class="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 sm:gap-10 lg:gap-8 my-auto"><div class="hero-copy lg:col-span-6 xl:col-span-6 flex flex-col items-start"><div class="inline-flex items-center gap-2 sm:gap-2.5 mb-5 sm:mb-6 text-[12px] sm:text-[13px] font-medium text-black"><span>No bank login · No UPI PIN · No SMS reading</span></div><h1 class="font-display font-bold text-[clamp(2.35rem,5.4vw,4.75rem)] leading-[1.02] tracking-[-0.045em] text-black text-balance mb-5 sm:mb-6 max-w-[13ch]">Cancel smarter, save faster</h1><p class="font-body text-[clamp(1rem,1.4vw,1.1875rem)] leading-[1.52] tracking-[-0.015em] text-black max-w-[44ch] mb-7 sm:mb-8">Add your subscriptions and free trials, see the last safe day to cancel, and leave before you are charged with ByeFee.</p><a href="#/dashboard" class="liquid-glass-cta inline-flex items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium">Get Started Now</a></div><div class="lg:col-span-6 xl:col-span-6 flex items-center justify-center lg:justify-end"><div aria-hidden="true" class="w-full h-[320px] sm:h-[460px] lg:h-[540px] xl:h-[580px] rounded-[24px]"></div></div></div><div class="hero-logos w-full pt-8 sm:pt-10 pb-4 sm:pb-6 border-t border-black/[0.08]"><p class="text-center text-[12px] sm:text-[13px] font-medium text-black mb-6 sm:mb-7 px-2">Track plans from the apps you use. ByeFee is not affiliated with them.</p><ul class="flex flex-wrap items-center justify-center gap-x-6 sm:gap-x-10 lg:gap-x-14 xl:gap-x-24 gap-y-4 sm:gap-y-5 font-display font-bold text-[16px] sm:text-[18px] tracking-[-0.02em] text-black"><li>Netflix</li><li>Spotify</li><li>Prime Video</li><li>JioHotstar</li><li>YouTube</li></ul></div></section></main></div></div>`;
+            return html.replace('<div id="root"></div>', `<div id="root">${heroHtml}</div><!--/prerender-->`);
+          },
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
@@ -47,17 +58,26 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['**/byefee-final.zip', '**/*.zip', '**/wallet3d-*.js', '**/tesseract*', '**/assets/aistudio/**'],
+          globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
+          globIgnores: [
+            '**/byefee-final.zip',
+            '**/*.zip',
+            '**/wallet3d-*.js',
+            '**/tesseract*',
+            '**/firebase-*.js',
+            '**/index.esm-*.js',
+            '**/assets/aistudio/**',
+            '**/_headers',
+          ],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
             {
-              urlPattern: /wallet3d-.*\.js$/,
+              urlPattern: /\/assets\/(wallet3d|firebase|index\.esm)-.*\.js$/,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'byefee-wallet3d-cache',
+                cacheName: 'byefee-lazy-modules-cache',
                 expiration: {
-                  maxEntries: 4,
+                  maxEntries: 12,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
               },
@@ -134,11 +154,22 @@ export default defineConfig(() => {
         'lucide-react',
         'firebase/app',
         'firebase/auth',
-        'firebase/firestore',
+        'firebase/firestore/lite',
         'three',
         'three/examples/jsm/controls/OrbitControls.js',
         'three/examples/jsm/environments/RoomEnvironment.js',
       ],
+    },
+    build: {
+      rolldownOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
+              return 'react-vendor';
+            }
+          },
+        },
+      },
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

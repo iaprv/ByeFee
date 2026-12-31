@@ -81,15 +81,15 @@ export function HelpPage() {
             Scan a screenshot privately
           </h2>
           <p>
-            Choose a receipt screenshot in <strong>Add subscription</strong>. Tesseract.js reads it inside your browser, the image never leaves your device, and you confirm every detail before saving.
+            Choose a receipt screenshot in <strong>Add subscription</strong>. It is read right inside your browser so your image never leaves your phone or laptop.
           </p>
         </div>
         <div>
           <h2 className="font-display font-bold text-[16px] text-black mb-1">
-            Device-only cancellation proof
+            Private cancellation proof
           </h2>
           <p>
-            Screenshots, PDFs, or emails (under 5 MB) stay on this device only — no cloud uploads. Download a copy so you still have it if you clear browser data.
+            Screenshots, PDFs, or emails (under 5 MB) stay on this device only — nothing is uploaded anywhere. Download a copy so you keep it even if you clear your browser.
           </p>
         </div>
         <div>
@@ -97,7 +97,7 @@ export function HelpPage() {
             Charged anyway? Follow-up plan
           </h2>
           <p>
-            Open any subscription to generate a complaint draft with Day 0, Day 3, Day 7, and Day 30 follow-up dates. Copy it, download a .txt file, or export the dates to your calendar (.ics).
+            Open any subscription to get a ready-to-send complaint message with Day 0, Day 3, Day 7, and Day 30 follow-up dates. Copy it, save it, or add the dates to your calendar.
           </p>
         </div>
         <div>

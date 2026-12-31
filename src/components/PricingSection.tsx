@@ -20,16 +20,16 @@ const BILLING_SEGMENTS = [
 
 const FREE_FEATURES = [
   'Up to 100 subscriptions and free trials',
-  'Cancel-by dates, payment calendar, and .ics reminders',
-  'On-device proof locker and screenshot reader',
-  'JSON backup, CSV export, and full data import',
-  'Optional cloud sync when you sign in',
+  'Cancel-by dates, payment calendar, and .ics calendar reminders',
+  'On-device screenshot reader (OCR) and local proof storage',
+  'Download your list for Excel or Google Sheets anytime',
+  'Saves automatically in your browser — optional sign-in to sync',
 ];
 
 const PLUS_FEATURES = [
   'Everything in ByeFee Free',
   'WhatsApp alerts before renewals and trial ends',
-  'Email alerts with cancel-by date and payment rail',
+  'Email alerts with cancel-by date and simple cancel steps',
   'Choose 7, 3, or 1 day early reminders',
   'English or Hinglish alert messages',
   'Pause or cancel anytime — no hidden fees',
@@ -87,7 +87,7 @@ export function PricingSection({ onStart }: PricingSectionProps) {
             Free forever. Upgrade for WhatsApp &amp; email alerts.
           </h2>
           <p className="text-[16px] leading-[1.6] text-black">
-            Track everything free in your browser with .ics calendar reminders. ByeFee Plus adds automated WhatsApp and email renewal alerts.
+            Track everything free in your browser with phone calendar reminders. ByeFee Plus adds automated WhatsApp and email renewal alerts.
           </p>
         </div>
 
@@ -114,7 +114,7 @@ export function PricingSection({ onStart }: PricingSectionProps) {
                   ByeFee Free
                 </h3>
                 <p className="text-[14px] leading-[1.5] text-black/75 mt-1">
-                  Everything included, locally first with optional sync.
+                  Saves automatically in your browser. Optional sign-in to sync across devices.
                 </p>
               </div>
               <div className="flex items-baseline gap-1.5 shrink-0">

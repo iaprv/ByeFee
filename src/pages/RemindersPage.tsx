@@ -70,7 +70,7 @@ export function RemindersPage() {
     );
     setStatusMsg(
       ok
-        ? 'Downloaded .ics with 72h (decision window) and 24h (final cancel/skip window) alarms, payment rail, and revoke instructions for every upcoming renewal/trial end.'
+        ? 'Downloaded your calendar file with alerts 3 days and 1 day before each payment, plus simple steps to cancel.'
         : 'Add an upcoming subscription first.'
     );
   };
@@ -79,20 +79,12 @@ export function RemindersPage() {
     <AppShell
       active="reminders"
       title="Reminders"
-      intro="Every .ics calendar export includes two alarms per renewal or trial end: 72 hours before (decision window) and 24 hours before (final cancel/skip window), plus the exact payment rail and revoke steps."
+      intro="Download your calendar file to get alerts in Google Calendar, Apple Calendar, or Outlook 3 days and 1 day before each payment."
     >
       {!isLocalMode && <VerifyEmailBanner />}
 
-      <div className="liquid-glass-card rounded-[20px] p-4 mb-6 text-[14px] text-black">
-        <strong>Free calendar reminders today:</strong> Automated WhatsApp and email alerts are planned under{' '}
-        <a href="#pricing" className="underline underline-offset-2 font-medium">
-          ByeFee Plus
-        </a>{' '}
-        (coming soon, not on sale yet). For now, download the calendar file below to get alerts from your own calendar app, and check your{' '}
-        <a href="#/dashboard" className="underline underline-offset-2 font-medium">
-          Dashboard
-        </a>{' '}
-        for in-app alerts covering the next 7 days.
+      <div className="liquid-glass-card rounded-[20px] p-4 mb-6 text-[13.5px] text-black">
+        <strong>Note:</strong> Downloadable calendar reminders and in-app alerts are active today. Automated WhatsApp &amp; email notifications (<strong>ByeFee Plus</strong>) are coming soon and not billed yet.
       </div>
 
       {dataError && (
@@ -159,12 +151,12 @@ export function RemindersPage() {
 
           <div className="rounded-[12px] border border-black/15 bg-black/[0.03] p-4 mb-5 space-y-2">
             <p className="text-[11px] uppercase tracking-[0.05em] font-semibold text-black/65">
-              Included in every .ics event
+              What is included
             </p>
             <ul className="text-[12.5px] text-black/75 space-y-1">
-              <li>• <strong className="text-black">72h before:</strong> Decision window alarm</li>
-              <li>• <strong className="text-black">24h before:</strong> Final cancel/skip window alarm</li>
-              <li>• <strong className="text-black">Description:</strong> Payment rail, mandate ref, and revoke steps</li>
+              <li>• <strong className="text-black">3 days before:</strong> Time to decide if you want to keep it</li>
+              <li>• <strong className="text-black">1 day before:</strong> Final reminder to cancel before paying</li>
+              <li>• <strong className="text-black">Inside the note:</strong> How you pay and steps to cancel</li>
             </ul>
           </div>
 
@@ -175,25 +167,25 @@ export function RemindersPage() {
           </p>
 
           <button type="button" className={BTN_PRIMARY} onClick={handleDownloadIcs}>
-            Download calendar reminders (.ics)
+            Add reminders to my calendar
           </button>
 
           <p role="status" className="text-[13px] mt-3 font-medium text-black">
             {statusMsg}
           </p>
           <p className="text-[11px] text-black/65 mt-2">
-            Works with Google Calendar, Apple Calendar, and Outlook. Re-export after editing a subscription or adding a new trial.
+            Works with Google Calendar, Apple Calendar, and Outlook. Download again whenever you add or edit a plan.
           </p>
         </div>
 
         <div className={CARD}>
           <h2 className="font-display font-bold text-[21px] text-black mb-3">
-            Monthly AutoPay checkup
+            Monthly UPI checkup
           </h2>
           <ol className="list-decimal pl-5 space-y-2 text-[14px] text-black mb-5">
-            <li>Open a UPI app that offers NPCI’s MyUPI, such as BHIM, PhonePe or Paytm.</li>
-            <li>Open MyUPI from its help section and view your AutoPay mandates.</li>
-            <li>Add anything missing to ByeFee. Cancel what you don’t need.</li>
+            <li>Open your UPI app (such as PhonePe, Google Pay, Paytm, or BHIM).</li>
+            <li>Open its Autopay or Automatic Payments section to see active plans.</li>
+            <li>Add anything missing to ByeFee and cancel what you no longer use.</li>
           </ol>
 
           <button
@@ -218,18 +210,16 @@ export function RemindersPage() {
               <h2 className="font-display font-bold text-[20px] text-black">
                 WhatsApp &amp; email alerts
               </h2>
-              <span className="rounded-full accent-blue-solid px-2.5 py-0.5 text-[11px] font-medium">
-                ByeFee Plus · Coming soon
+              <span className="rounded-full border border-black/25 px-2.5 py-0.5 text-[11px] font-medium text-black">
+                Coming soon · ₹49/mo
               </span>
             </div>
-            <p className="text-[14px] text-black/75">
-              Automated renewal and trial-end alerts sent to your WhatsApp and email before you are charged. Planned at{' '}
-              <strong className="font-mono text-black">₹49/mo</strong> or{' '}
-              <strong className="font-mono text-black">₹499/yr</strong> — no billing is live yet.
+            <p className="text-[13.5px] text-black leading-[1.5]">
+              Want automated WhatsApp and email renewal alerts? Join early access for ByeFee Plus (₹49/month or ₹499/year). Nothing is charged today.
             </p>
           </div>
           <a href="#pricing" className={BTN_SUBTLE}>
-            View plan details
+            View pricing
           </a>
         </div>
       </div>

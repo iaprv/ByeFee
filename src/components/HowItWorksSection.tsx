@@ -28,7 +28,7 @@ const TRUST_PILLARS = [
   },
   {
     title: 'Your data stays with you',
-    text: 'Your list syncs securely to your private account. Export or delete it whenever you like.',
+    text: 'Everything saves automatically in your browser. Sign in to sync across devices, or delete your data anytime.',
   },
   {
     title: 'Honest about limits',

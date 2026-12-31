@@ -51,7 +51,7 @@ export function HomePage({ onAdd }: HomePageProps) {
               fallback={
                 <div
                   aria-hidden="true"
-                  className="w-full max-w-[520px] h-[340px] sm:h-[420px] rounded-[28px] bg-black/[0.03]"
+                  className="w-full h-[320px] sm:h-[460px] lg:h-[540px] xl:h-[580px] rounded-[24px]"
                 />
               }
             >

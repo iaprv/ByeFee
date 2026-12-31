@@ -10,7 +10,7 @@ export const BYEFEE_FAQS: FaqItem[] = [
   },
   {
     q: 'Can ByeFee cancel a subscription for me?',
-    a: 'No. You cancel directly with the service, in your UPI app’s AutoPay or Mandates section, or in Google Play / Apple App Store. ByeFee tracks cancel-by dates, links to general guides, and stores your cancellation proof record.',
+    a: 'No. You cancel inside the app, in your UPI app’s Autopay section, or in Google Play / Apple App Store. ByeFee reminds you before renewal, shows general steps, and lets you keep proof on this device.',
   },
   {
     q: 'What does ByeFee track right now?',
@@ -22,30 +22,30 @@ export const BYEFEE_FAQS: FaqItem[] = [
   },
   {
     q: 'Do you send email, WhatsApp, SMS, or push reminders?',
-    a: 'Automated WhatsApp and email alerts are planned under ByeFee Plus (coming soon, not live yet). Right now, reminders work free through your own calendar: on the Reminders page you can download a calendar (.ics) file with alerts 7, 3, and 1 day before each cancel-by date, in English or Hinglish. Your Dashboard also shows in-app alerts for anything due in the next 7 days.',
+    a: 'No. Automated email, WhatsApp, SMS, and push reminders are not active yet. Today, reminders work via downloadable .ics calendar files (with 3-day and 1-day alerts plus cancel steps) and in-app alerts when you open ByeFee.',
   },
   {
     q: 'What if I am charged after cancelling?',
-    a: 'Open that subscription and use the “Charged anyway?” section. ByeFee builds a complaint draft from your saved details (with optional charge date and UTR reference) and gives you Day 0, Day 3, Day 7, and Day 30 follow-up dates that you can copy, download as .txt, or add to your calendar (.ics).',
+    a: 'Open that subscription and use the “Charged anyway?” section. ByeFee builds a complaint draft from your saved details and generates Day 0, Day 3, Day 7, and Day 30 follow-up dates you can copy or add to your calendar.',
   },
   {
-    q: 'How does screenshot scanning work?',
-    a: 'Inside Add subscription, you can pick a screenshot to pre-fill the name, price, and date. It uses Tesseract.js right inside your browser so the image never leaves your device. You must confirm the pre-filled details before saving, and you can always type details manually if reading fails.',
+    q: 'How does screenshot reading work?',
+    a: 'Inside Add subscription, you can upload a screenshot to prefill details using on-device OCR in your browser. Your image never leaves your device, and you always confirm the details before saving.',
   },
   {
     q: 'Are my cancellation proof files uploaded to the cloud?',
-    a: 'No. Proof files (under 5 MB) are saved strictly on this device in browser storage with no cloud uploads. You can preview image proofs, download a copy, or delete them anytime. Clearing browser data removes local proofs, so keep your own backup copy.',
+    a: 'No. Proof files (under 5 MB) stay strictly on this device in browser storage with no cloud uploads. You can preview image proofs, download a copy, or remove them anytime. Clearing browser data removes them, so download a copy if you need it.',
   },
   {
     q: 'How does the shareable savings card work?',
-    a: 'On the Dashboard, click “Share savings card” under Savings jar to draw a PNG in your browser using only your real cancelled plans. App names are hidden by default — turn them on only if you want to show them.',
+    a: 'On the Dashboard, click “Share savings card” under Savings jar to render a PNG in your browser from your cancelled plans. App names stay hidden unless you choose to include them.',
   },
   {
-    q: 'How are the cancel guides checked?',
-    a: 'Guides list general steps by payment method (UPI AutoPay, Card, Google Play, and Apple App Store) along with a last-checked date. Any guide marked “Not yet verified” should be double-checked inside the official app or payment settings.',
+    q: 'How are the cancel guides verified?',
+    a: 'Guides show general steps based on how you pay (UPI AutoPay, Card, Google Play, or Apple App Store) and carry a “Not yet verified” tag until checked directly. Always double-check exact menus inside the app.',
   },
   {
-    q: 'Can I export or delete my account data?',
-    a: 'Yes. On the Profile page you can export your data as JSON or CSV, or permanently delete your account and saved entries after re-verifying your password or Google sign-in.',
+    q: 'Where is my data saved and can I delete it?',
+    a: 'Everything saves automatically in your browser so you can use ByeFee without signing in. Sign in if you want automatic sync across your devices. From Profile you can download your list as a spreadsheet or delete your saved data anytime.',
   },
 ];

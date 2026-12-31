@@ -6,32 +6,32 @@ const BLOCKS = [
     'Bank login, card number, UPI PIN, OTP, or access to your SMS or email inbox.',
   ],
   [
-    'Where your account data lives',
-    'Your subscription list (name, price, cycle, renewal date, payment method, category), price memory, reminder preferences, and support requests are stored in your private Firebase account and protected so only you can read or edit them.',
+    'Where your data lives',
+    'Your subscriptions, reminders, and settings save automatically right in your browser so you can start without signing up. If you choose to sign in, they are synced privately across your devices.',
   ],
   [
-    'Screenshot scanning (on this device)',
-    'When you choose a screenshot to add a subscription, ByeFee reads the text right inside your browser using the free Tesseract.js library. The image never leaves your device and is never uploaded to any server. You must review and confirm the pre-filled details before saving.',
+    'Screenshot reading (stays on your device)',
+    'When you pick a screenshot to add a subscription, ByeFee reads it right inside your browser. Your photo never leaves your device and is never uploaded to any server. You always check the details before saving.',
   ],
   [
-    'Cancellation proof (no cloud uploads)',
-    'Proof screenshots, PDFs, or emails (under 5 MB) are saved strictly on this device in browser storage (IndexedDB). They are never uploaded to ByeFee or Firebase. Clearing your browser data or switching devices removes access to them, so download a copy to keep safe.',
+    'Cancellation proof (stays on your device)',
+    'Proof screenshots, PDFs, or emails (under 5 MB) are saved only on this device. They are never uploaded online. Clearing your browser data removes them, so download a copy to keep safe.',
   ],
   [
-    'Complaint drafts & follow-up dates',
-    '“Charged anyway?” drafts are generated in your browser from your saved subscription details and optional charge date or UTR reference. Nothing is emailed or filed automatically.',
+    'Complaint messages & follow-up dates',
+    '“Charged anyway?” messages are created right in your browser using your saved details. Nothing is sent or filed automatically.',
   ],
   [
     'Shareable savings card',
-    'Your savings card PNG is drawn directly in your browser using only your real cancelled plans. Cancelled app names are hidden by default unless you choose to turn them on.',
+    'Your savings card image is created directly in your browser using only your cancelled plans. App names stay hidden unless you choose to show them.',
   ],
   [
-    'Reminders & offline app (PWA)',
-    'ByeFee does not currently send live email, WhatsApp, SMS, or scheduled push reminders. Reminders work today through calendar (.ics) files with 7, 3, and 1 day alerts plus in-app Dashboard alerts for the next 7 days. Optional WhatsApp and email alerts (ByeFee Plus) are planned and marked coming soon. Installing the app caches the interface locally so pages open offline, and local-only mode keeps your list on this device until you sign in.',
+    'Reminders & offline use',
+    'Reminders work through calendar files (.ics) you add to your own calendar app and in-app alerts when you open ByeFee. There are no automated email, SMS, or WhatsApp reminders yet. Installing ByeFee to your home screen keeps it working offline.',
   ],
   [
     'Your control',
-    'Export your saved account data as JSON or CSV, or permanently delete your account and saved records anytime from the Profile page.',
+    'Download your subscription list for Excel/Google Sheets or clear all saved browser data anytime from Profile. If signed in, you can also delete your account and all synced data after confirming your identity.',
   ],
 ];
 

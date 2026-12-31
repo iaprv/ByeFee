@@ -1,10 +1,12 @@
 import type { User } from 'firebase/auth';
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
+  computeSubscriptionSyncKey,
   defaultLocalProfile,
   defaultLocalReminders,
   loadLocalWorkspace,
   LOCAL_UID,
+  mirrorSyncedWorkspaceToLocal,
 } from '../lib/localDataService';
 import { ReminderSettings, Subscription, UserProfile } from '../types';
 
@@ -31,6 +33,45 @@ function loadDataService() {
   return dataServicePromise;
 }
 
+const AUTH_SESSION_HINT_KEY = 'byefee_had_auth_session';
+
+function readAuthHint(): string | null {
+  try {
+    return localStorage.getItem(AUTH_SESSION_HINT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeAuthHint(signedIn: boolean) {
+  try {
+    localStorage.setItem(AUTH_SESSION_HINT_KEY, signedIn ? '1' : '0');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function isAuthRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash || '';
+  const path = window.location.pathname || '';
+  return hash.startsWith('#/auth') || path === '/auth' || path.startsWith('/auth/');
+}
+
+function hasFirebaseLocalKey(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('firebase:authUser:')) return true;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return false;
+}
+
+export type SyncStatus = 'local' | 'syncing' | 'synced' | 'offline';
+
 interface AuthContextValue {
   user: User | null;
   isLocalMode: boolean;
@@ -38,6 +79,8 @@ interface AuthContextValue {
   authReady: boolean;
   dataLoading: boolean;
   dataError: string | null;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
   profile: UserProfile | null;
   reminders: ReminderSettings | null;
   subscriptions: Subscription[];
@@ -60,14 +103,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(initialLocal.profile);
   const [reminders, setReminders] = useState<ReminderSettings | null>(initialLocal.reminders);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(initialLocal.subscriptions);
+  const autoSyncedUidRef = useRef<string | null>(null);
+  const authUnsubRef = useRef<(() => void) | null>(null);
+  const authListenerStartedRef = useRef(false);
+  const mountedRef = useRef(true);
 
   const applyLocalWorkspace = useCallback(() => {
     const local = loadLocalWorkspace();
     setDataError(null);
     setDataLoading(false);
+    setSyncStatus('local');
     setProfile(local.profile ?? defaultLocalProfile());
     setReminders(local.reminders ?? defaultLocalReminders());
     setSubscriptions(local.subscriptions);
@@ -76,15 +126,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loadDataForUser = useCallback(async (activeUser: User) => {
     setDataLoading(true);
     setDataError(null);
+    if (activeUser.emailVerified) {
+      setSyncStatus('syncing');
+    }
+
     try {
       const ds = await loadDataService();
       if (activeUser.emailVerified) {
-        const [existingProfile, rem, subs] = await Promise.all([
+        const [existingProfile, rem, initialCloudSubs] = await Promise.all([
           ds.getUserProfile(activeUser.uid),
           ds.getReminderSettings(activeUser.uid),
           ds.listSubscriptions(activeUser.uid),
         ]);
-        const prof =
+
+        let prof =
           existingProfile ||
           (await ds.ensureUserProfile({
             uid: activeUser.uid,
@@ -92,9 +147,102 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               activeUser.displayName || activeUser.email?.split('@')[0] || 'ByeFee User',
             email: activeUser.email || 'user@byefee.app',
           }));
+
+        let finalSubs = initialCloudSubs;
+
+        // Automatically merge browser-saved items into the account once per session,
+        // without creating duplicates or mixing items from a different signed-in account.
+        if (autoSyncedUidRef.current !== activeUser.uid) {
+          autoSyncedUidRef.current = activeUser.uid;
+          const local = loadLocalWorkspace();
+          const canMergeLocal =
+            !local.syncOwnerUid || local.syncOwnerUid === activeUser.uid;
+
+          if (canMergeLocal && local.subscriptions.length > 0) {
+            const existingKeys = new Set(
+              initialCloudSubs.map((s) => computeSubscriptionSyncKey(s))
+            );
+            const remainingSlots = Math.max(0, ds.MAX_SUBSCRIPTIONS - initialCloudSubs.length);
+            const toUpload = local.subscriptions
+              .filter((s) => !existingKeys.has(computeSubscriptionSyncKey(s)))
+              .slice(0, remainingSlots);
+
+            if (toUpload.length > 0) {
+              for (const item of toUpload) {
+                await ds.createSubscription(activeUser.uid, {
+                  name: item.name,
+                  category: item.category,
+                  amount: item.amount,
+                  billingCycle: item.billingCycle,
+                  ...(item.billingIntervalMonths
+                    ? { billingIntervalMonths: item.billingIntervalMonths }
+                    : {}),
+                  nextRenewalDate: item.nextRenewalDate,
+                  status: item.status,
+                  trial: item.trial,
+                  payVia: item.payVia,
+                  ...(item.paymentRail ? { paymentRail: item.paymentRail } : {}),
+                  ...(item.upiApp ? { upiApp: item.upiApp } : {}),
+                  ...(item.mandateRef ? { mandateRef: item.mandateRef } : {}),
+                  ...(item.upiCapType ? { upiCapType: item.upiCapType } : {}),
+                  ...(item.mandateValidUntil ? { mandateValidUntil: item.mandateValidUntil } : {}),
+                  plan: item.plan,
+                  cancelledOn: item.cancelledOn,
+                  paymentMethod: item.paymentMethod,
+                  vendorUrl: item.vendorUrl,
+                  cancelSteps: item.cancelSteps,
+                  notes: item.notes,
+                  reminderDaysBefore: item.reminderDaysBefore,
+                  proofRef: item.proofRef,
+                  proofDate: item.proofDate,
+                  proofNote: item.proofNote,
+                });
+              }
+              finalSubs = await ds.listSubscriptions(activeUser.uid);
+            }
+          }
+
+          // Also auto-import any older browser entries once if this is a fresh cloud account.
+          if (finalSubs.length === 0) {
+            const legacy = ds.getLegacyLocalData();
+            if (Array.isArray(legacy?.subs) && legacy.subs.length > 0) {
+              const imported = await ds.importLegacyLocalData(activeUser.uid);
+              if (imported > 0) {
+                finalSubs = await ds.listSubscriptions(activeUser.uid);
+              }
+            }
+          }
+
+          // Copy local budget/currency preferences if the cloud profile was just created.
+          if (!existingProfile && local.profile && (local.profile.displayName || local.profile.currency !== 'INR' || local.profile.monthlyBudget !== 5000)) {
+            const nextName = local.profile.displayName || prof.displayName;
+            await ds.updateUserProfile(activeUser.uid, {
+              displayName: nextName,
+              currency: local.profile.currency,
+              monthlyBudget: local.profile.monthlyBudget,
+            });
+            prof = {
+              ...prof,
+              displayName: nextName,
+              currency: local.profile.currency,
+              monthlyBudget: local.profile.monthlyBudget,
+            };
+          }
+        }
+
+        // Keep the browser copy automatically up to date so offline visits still show everything.
+        mirrorSyncedWorkspaceToLocal({
+          ownerUid: activeUser.uid,
+          profile: prof,
+          reminders: rem,
+          subscriptions: finalSubs,
+        });
+
         setProfile(prof);
         setReminders(rem);
-        setSubscriptions(subs);
+        setSubscriptions(finalSubs);
+        setSyncStatus('synced');
+        setLastSyncedAt(new Date().toISOString());
       } else {
         const prof = await ds.getUserProfile(activeUser.uid).catch(() => null);
         setProfile(
@@ -108,44 +256,98 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         );
         setReminders(ds.defaultReminders(activeUser.uid));
-        setSubscriptions([]);
+        const local = loadLocalWorkspace();
+        setSubscriptions(!local.syncOwnerUid || local.syncOwnerUid === activeUser.uid ? local.subscriptions : []);
+        setSyncStatus('local');
       }
     } catch (error) {
-      console.error('Failed to load user workspace data:', error);
-      setDataError('Could not load your synced subscriptions. Check your connection and try again.');
+      console.error('Failed to sync workspace data:', error);
+      // Fall back to the local browser copy automatically so the user never loses access.
+      const local = loadLocalWorkspace();
+      if (!local.syncOwnerUid || local.syncOwnerUid === activeUser.uid) {
+        setProfile(local.profile ?? defaultLocalProfile());
+        setReminders(local.reminders ?? defaultLocalReminders());
+        setSubscriptions(local.subscriptions);
+      }
+      setSyncStatus('offline');
+      setDataError('Showing your saved browser copy. Changes will sync again when you are back online.');
     } finally {
       setDataLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    let unsubscribe: (() => void) | null = null;
+  const ensureAuthListener = useCallback(() => {
+    if (authListenerStartedRef.current) return;
+    authListenerStartedRef.current = true;
     loadAuthModules()
       .then(({ firebase, authMod }) => {
-        if (cancelled) return;
-        unsubscribe = authMod.onAuthStateChanged(firebase.auth, (firebaseUser) => {
+        if (!mountedRef.current) return;
+        authUnsubRef.current = authMod.onAuthStateChanged(firebase.auth, (firebaseUser) => {
+          if (!mountedRef.current) return;
           setUser(firebaseUser);
           setAuthReady(true);
           if (firebaseUser) {
+            writeAuthHint(true);
             void loadDataForUser(firebaseUser);
           } else {
+            writeAuthHint(false);
+            autoSyncedUidRef.current = null;
             applyLocalWorkspace();
           }
         });
       })
       .catch(() => {
-        // Offline or optional Firebase unavailable: keep local-first mode running silently.
-        if (!cancelled) {
+        authListenerStartedRef.current = false;
+        // Offline or optional Firebase unavailable: keep browser storage working silently.
+        if (mountedRef.current) {
           setAuthReady(true);
           applyLocalWorkspace();
         }
       });
-    return () => {
-      cancelled = true;
-      unsubscribe?.();
-    };
   }, [applyLocalWorkspace, loadDataForUser]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const hint = readAuthHint();
+    const shouldLoadImmediately =
+      isAuthRoute() ||
+      hint === '1' ||
+      (hint === null && (Boolean(loadLocalWorkspace().syncOwnerUid) || hasFirebaseLocalKey()));
+
+    if (shouldLoadImmediately) {
+      ensureAuthListener();
+    } else if (hint === null && typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
+      // One-time upgrade check for returning users who signed in before AUTH_SESSION_HINT_KEY existed.
+      indexedDB
+        .databases()
+        .then((dbs) => {
+          if (!mountedRef.current || authListenerStartedRef.current) return;
+          if (dbs.some((d) => d.name === 'firebaseLocalStorageDb')) {
+            ensureAuthListener();
+          }
+        })
+        .catch(() => {
+          // Ignore browsers that block indexedDB.databases()
+        });
+    }
+
+    const onRouteChange = () => {
+      if (isAuthRoute()) {
+        ensureAuthListener();
+      }
+    };
+    window.addEventListener('hashchange', onRouteChange);
+    window.addEventListener('popstate', onRouteChange);
+
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener('hashchange', onRouteChange);
+      window.removeEventListener('popstate', onRouteChange);
+      authUnsubRef.current?.();
+      authUnsubRef.current = null;
+      authListenerStartedRef.current = false;
+    };
+  }, [ensureAuthListener]);
 
   const refreshUserData = useCallback(async () => {
     if (!user) {
@@ -165,26 +367,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user, applyLocalWorkspace, loadDataForUser]);
 
   const signInWithGoogle = useCallback(async () => {
+    ensureAuthListener();
     const { firebase, authMod } = await loadAuthModules();
     await authMod.signInWithPopup(firebase.auth, firebase.googleProvider);
-  }, []);
+    writeAuthHint(true);
+  }, [ensureAuthListener]);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
+    ensureAuthListener();
     const { firebase, authMod } = await loadAuthModules();
     await authMod.signInWithEmailAndPassword(firebase.auth, email.trim(), password);
-  }, []);
+    writeAuthHint(true);
+  }, [ensureAuthListener]);
 
   const registerWithEmail = useCallback(
     async (name: string, email: string, password: string) => {
+      ensureAuthListener();
       const { firebase, authMod } = await loadAuthModules();
       const cred = await authMod.createUserWithEmailAndPassword(firebase.auth, email.trim(), password);
       if (name.trim()) {
         await authMod.updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
       }
       await authMod.sendEmailVerification(cred.user);
+      writeAuthHint(true);
       setUser(cred.user);
     },
-    []
+    [ensureAuthListener]
   );
 
   const sendVerification = useCallback(async () => {
@@ -212,6 +420,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const { firebase, authMod } = await loadAuthModules();
+    autoSyncedUidRef.current = null;
+    writeAuthHint(false);
     await authMod.signOut(firebase.auth);
     applyLocalWorkspace();
   }, [applyLocalWorkspace]);
@@ -232,7 +442,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else if (usesGoogle) {
         await authMod.reauthenticateWithPopup(current, firebase.googleProvider);
       } else if (usesPassword) {
-        const err = new Error('Password required for re-authentication.') as Error & {
+        const err = new Error('Password required for confirmation.') as Error & {
           code?: string;
         };
         err.code = 'auth/missing-password';
@@ -247,6 +457,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const ds = await loadDataService();
       await ds.deleteAllUserData(current.uid);
+      autoSyncedUidRef.current = null;
+      writeAuthHint(false);
       await authMod.deleteUser(current);
       applyLocalWorkspace();
     },
@@ -265,6 +477,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authReady,
         dataLoading,
         dataError,
+        syncStatus,
+        lastSyncedAt,
         profile,
         reminders,
         subscriptions,
