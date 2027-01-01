@@ -9,50 +9,48 @@ import { GlassSegments, type GlassSegmentItem } from './GlassSegments';
 import { PWAInstallButton } from './PWAInstallButton';
 
 const NAV_LINKS: GlassSegmentItem[] = [
-  { key: 'home', label: 'Home', href: '/' },
-  { key: 'how', label: 'How it works', href: '/how-it-works' },
-  { key: 'calendar', label: 'Calendar', href: '/calendar' },
-  { key: 'pricing', label: 'Pricing', href: '/pricing' },
-  { key: 'guides', label: 'Guides', href: '/guides' },
-  { key: 'about', label: 'About', href: '/about' },
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
+  { key: 'guides', label: 'Guides', href: '/guides' },
+  { key: 'faq', label: 'FAQ', href: '/faq' },
+  { key: 'pricing', label: 'Pricing', href: '/pricing' },
+  { key: 'about', label: 'About', href: '/about' },
 ];
 
 function resolveActiveNavIndex(): number {
-  if (typeof window === 'undefined') return 0;
+  if (typeof window === 'undefined') return -1;
   const hash = window.location.hash || '';
   const path = window.location.pathname || '';
   if (hash && hash !== '#') {
-    if (hash === '#home' || hash === '#/home') return 0;
-    if (hash === '#company' || hash === '#features') return 1;
-    if (hash === '#calendar' || hash.startsWith('#/calendar')) return 2;
-    if (hash === '#pricing') return 3;
-    if (hash.startsWith('#/guides')) return 4;
-    if (hash.startsWith('#/about')) return 5;
     if (
       hash.startsWith('#/dashboard') ||
+      hash.startsWith('#/calendar') ||
+      hash === '#calendar' ||
       hash.startsWith('#/sub/') ||
       hash.startsWith('#/reminders') ||
       hash.startsWith('#/profile')
     ) {
-      return 6;
+      return 0;
     }
+    if (hash.startsWith('#/guides')) return 1;
+    if (hash.startsWith('#/faq') || hash === '#faq') return 2;
+    if (hash === '#pricing') return 3;
+    if (hash.startsWith('#/about')) return 4;
     return -1;
   }
-  if (!path || path === '/' || path === '/index.html') return 0;
-  if (path.startsWith('/how-it-works')) return 1;
-  if (path.startsWith('/calendar')) return 2;
-  if (path.startsWith('/pricing')) return 3;
-  if (path.startsWith('/guides')) return 4;
-  if (path.startsWith('/about')) return 5;
+  if (!path || path === '/' || path === '/index.html') return -1;
   if (
     path.startsWith('/dashboard') ||
+    path.startsWith('/calendar') ||
     path.startsWith('/sub/') ||
     path.startsWith('/reminders') ||
     path.startsWith('/profile')
   ) {
-    return 6;
+    return 0;
   }
+  if (path.startsWith('/guides')) return 1;
+  if (path.startsWith('/how-it-works') || path.startsWith('/faq')) return 2;
+  if (path.startsWith('/pricing')) return 3;
+  if (path.startsWith('/about')) return 4;
   return -1;
 }
 
@@ -109,16 +107,16 @@ export function Navbar() {
   }, [menuOpen]);
 
   return (
-    <div className="sticky top-[max(12px,env(safe-area-inset-top))] sm:top-[20px] z-50 w-full px-3 sm:px-6 lg:px-10 pl-[62px] sm:pl-[86px] pr-[62px] sm:pr-[86px] pointer-events-none">
+    <div className="sticky top-[max(12px,env(safe-area-inset-top))] sm:top-[20px] z-50 w-full pl-[62px] pr-[62px] sm:pl-[198px] sm:pr-[82px] lg:pl-[204px] lg:pr-[92px] pointer-events-none">
       <div className="w-fit max-w-full mx-auto relative pointer-events-auto">
         <header
           data-scrolled={scrolled ? 'true' : 'false'}
-          className="liquid-glass-nav w-fit max-w-full h-[42px] sm:h-[46px] rounded-full pl-3.5 pr-1.5 sm:pl-4 sm:pr-1.5 flex items-center gap-2.5 sm:gap-3.5"
+          className="liquid-glass-nav w-fit max-w-full h-[42px] sm:h-[46px] rounded-full pl-3.5 pr-1.5 sm:pl-4 sm:pr-1.5 flex items-center gap-2 sm:gap-3"
         >
           <a
             href="/"
             onClick={() => {
-              setActiveNavIdx(0);
+              setActiveNavIdx(-1);
               setMenuOpen(false);
             }}
             aria-label="ByeFee Home"
@@ -131,7 +129,6 @@ export function Navbar() {
             <GlassSegments
               asNav
               variant="nav"
-              sounds
               ariaLabel="Primary navigation"
               items={NAV_LINKS}
               activeIndex={activeNavIdx}
@@ -142,7 +139,7 @@ export function Navbar() {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <PWAInstallButton variant="nav" />
 
             <LinkButton
@@ -157,8 +154,8 @@ export function Navbar() {
               liquidGlass
               onMouseEnter={() => prefetchRoute(user ? '/dashboard' : '/auth')}
               onFocus={() => prefetchRoute(user ? '/dashboard' : '/auth')}
-              iconClassName="size-3.5 max-[1025px]:size-3.5 max-md:size-3.5"
-              className="inline-flex items-center justify-center rounded-full px-3.5 h-8 text-[12px] sm:text-[12.5px] max-[1025px]:text-[12px] max-md:text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black whitespace-nowrap"
+              iconClassName="size-3 shrink-0"
+              className="inline-flex items-center justify-center rounded-full min-h-0 h-[30px] sm:h-[32px] px-3 sm:px-3.5 gap-1.5 text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black whitespace-nowrap"
             />
 
             <button
@@ -166,7 +163,7 @@ export function Navbar() {
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-full border border-black/15 text-black hover:bg-black/[0.06] cursor-pointer transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-[30px] h-[30px] sm:w-8 sm:h-8 rounded-full border border-black/15 text-black hover:bg-black/[0.06] cursor-pointer transition-colors"
             >
               {menuOpen ? <X className="w-4 h-4" aria-hidden="true" /> : <Menu className="w-4 h-4" aria-hidden="true" />}
             </button>

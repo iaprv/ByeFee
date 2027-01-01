@@ -1,6 +1,7 @@
 import { CalendarPlus, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { DatePill } from './DatePill';
 import {
   downloadIcsReminders,
   formatMoney,
@@ -70,6 +71,31 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
     setSelectedDay(null);
   };
 
+  const pillDate = useMemo(() => {
+    if (selectedDay !== null) return new Date(year, month, selectedDay);
+    if (monthOffset === 0) return today;
+    return new Date(year, month, 1);
+  }, [selectedDay, year, month, monthOffset, today]);
+
+  const handlePillChange = useCallback(
+    (date: Date) => {
+      const nextOffset =
+        (date.getFullYear() - today.getFullYear()) * 12 +
+        (date.getMonth() - today.getMonth());
+      setMonthOffset(nextOffset);
+      setSelectedDay(date.getDate());
+    },
+    [today]
+  );
+
+  const hasPaymentOnDay = useCallback(
+    (date: Date) =>
+      subscriptions.some((sub) =>
+        getOccurrencesInMonth(sub, date.getFullYear(), date.getMonth()).includes(date.getDate())
+      ),
+    [subscriptions]
+  );
+
   const handleExportIcs = () => {
     const leadDays = reminders?.leadDays ?? [3, 1];
     const hinglish = Boolean(reminders?.hinglish);
@@ -83,8 +109,8 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
 
   return (
     <div className={`liquid-glass-card rounded-[20px] p-5 sm:p-8 ${className}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/[0.08]">
-        <div className="flex items-center gap-2">
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/[0.08]">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             className="liquid-glass-btn-subtle inline-flex items-center justify-center w-9 h-9 rounded-full text-black cursor-pointer"
@@ -93,9 +119,13 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
-          <h3 className="font-display font-bold text-[17px] sm:text-[20px] text-black min-w-[150px] text-center">
-            {monthLabel}
-          </h3>
+          <DatePill
+            label="Jump to date"
+            value={pillDate}
+            onChange={handlePillChange}
+            markedDays={hasPaymentOnDay}
+            align="center"
+          />
           <button
             type="button"
             className="liquid-glass-btn-subtle inline-flex items-center justify-center w-9 h-9 rounded-full text-black cursor-pointer"
@@ -137,7 +167,7 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
 
       <div className="flex flex-wrap items-baseline justify-between gap-2 py-4 mb-2">
         <p className="text-[12px] uppercase tracking-[0.06em] font-medium text-black/65">
-          Month total
+          {monthLabel} total
         </p>
         <p className="font-mono font-bold text-[22px] sm:text-[26px] tracking-[-0.02em] text-black tabular-nums">
           {dataError ? '—' : formatMoney(monthTotal, currency)}

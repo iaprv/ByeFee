@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#000000" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -30,10 +30,14 @@
       (function () {
         try {
           var t = localStorage.getItem('byefee_theme');
-          if (t === 'dark') {
-            document.documentElement.setAttribute('data-theme', 'dark');
+          if (t === 'light') {
+            document.documentElement.removeAttribute('data-theme');
+            document.documentElement.classList.remove('dark');
             var m = document.querySelector('meta[name="theme-color"]');
-            if (m) m.setAttribute('content', '#0a0a0a');
+            if (m) m.setAttribute('content', '#ffffff');
+          } else {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.classList.add('dark');
           }
         } catch (e) {}
       })();

@@ -76,7 +76,7 @@ export function getStaticPageTitle(page: string): string {
     case 'dashboard':
       return 'My list — ByeFee';
     case 'calendar':
-      return 'Calendar — ByeFee';
+      return 'My list — ByeFee';
     case 'reminders':
       return 'Reminders — ByeFee';
     case 'profile':
@@ -85,8 +85,9 @@ export function getStaticPageTitle(page: string): string {
       return 'Cancel Guides — ByeFee';
     case 'about':
       return 'About ByeFee — Our Story';
+    case 'faq':
     case 'howItWorks':
-      return 'How ByeFee Works — ByeFee';
+      return 'FAQ — ByeFee';
     case 'pricing':
       return 'Pricing — ByeFee';
     case 'help':

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { HowToUseSection } from '../components/HowToUseSection';
 import LinkButton from '@/components/ui/link-button';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -25,24 +26,6 @@ const POPULAR_APPS = [
   { label: 'Google One', value: 'Google One' },
   { label: 'Apple Music', value: 'Apple Music' },
   { label: 'Other', value: '' },
-] as const;
-
-const THREE_STEPS = [
-  {
-    number: '1',
-    title: 'Add it',
-    text: 'Pick an app and date.',
-  },
-  {
-    number: '2',
-    title: 'Get reminded',
-    text: 'See your cancel date and save a reminder.',
-  },
-  {
-    number: '3',
-    title: 'Cancel in time',
-    text: 'Follow simple steps before you get charged.',
-  },
 ] as const;
 
 export function HomePage({ onAdd }: HomePageProps) {
@@ -159,24 +142,7 @@ export function HomePage({ onAdd }: HomePageProps) {
         </div>
       </section>
 
-      <section
-        aria-label="How ByeFee works in three steps"
-        className="max-w-[960px] mx-auto px-5 sm:px-8 py-8 sm:py-12 border-t border-black/10"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
-          {THREE_STEPS.map((step) => (
-            <div key={step.number} className="liquid-glass-card rounded-[16px] p-5 text-center">
-              <p className="font-mono font-bold text-[14px] accent-blue-icon mb-1">
-                Step {step.number}
-              </p>
-              <h2 className="font-display font-bold text-[20px] tracking-[-0.02em] text-black mb-1">
-                {step.title}
-              </h2>
-              <p className="text-[16px] leading-[1.5] text-black/80">{step.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <HowToUseSection />
     </>
   );
 }

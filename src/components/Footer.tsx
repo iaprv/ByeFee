@@ -24,11 +24,8 @@ export function Footer() {
           <a href="/dashboard" className="apple-link">
             My list
           </a>
-          <a href="/how-it-works" className="apple-link">
-            How it works
-          </a>
-          <a href="/calendar" className="apple-link">
-            Calendar
+          <a href="/faq" className="apple-link">
+            FAQ
           </a>
           <a href="/pricing" className="apple-link">
             Pricing

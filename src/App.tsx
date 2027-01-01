@@ -1,11 +1,12 @@
 import { type ComponentType, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppSectionKey, AppSectionTabs } from './components/AppShell';
-import { DashboardCornerControl } from './components/DashboardCornerControl';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { QuickNavFab } from './components/QuickNavFab';
 import { ThemeToggle } from './components/ThemeToggle';
+import { TopDatePill } from './components/TopDatePill';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import {
@@ -22,7 +23,7 @@ const AddSubscriptionModal = lazy(() =>
   import('./components/AddSubscriptionModal').then((m) => ({ default: m.AddSubscriptionModal }))
 );
 
-const HOME_ANCHORS = new Set(['home', 'features', 'company', 'calendar', 'pricing']);
+const HOME_ANCHORS = new Set(['home', 'features', 'company', 'pricing', 'faq']);
 const SCROLL_STATE_KEY = '__bfEntryId';
 
 type PageKey = 'home' | LazyPageKey;
@@ -82,7 +83,6 @@ function parseHashRoute(hash: string): RouteState {
     if (parts.length === 1) {
       switch (head) {
         case 'dashboard':
-        case 'calendar':
         case 'reminders':
         case 'profile':
         case 'guides':
@@ -94,8 +94,12 @@ function parseHashRoute(hash: string): RouteState {
         case 'pricing':
         case 'auth':
           return { page: head, id: '', hash };
+        case 'calendar':
+          return { page: 'dashboard', id: '', hash: '#calendar' };
+        case 'faq':
+          return { page: 'faq', id: '', hash };
         case 'how-it-works':
-          return { page: 'howItWorks', id: '', hash };
+          return { page: 'home', id: '', hash: '#how-to-use' };
         case 'report-bug':
         case 'bugs':
           return { page: 'reportBug', id: '', hash };
@@ -120,16 +124,16 @@ function parseHashRoute(hash: string): RouteState {
 
   const anchor = hash.slice(1);
   if (anchor === 'faq') {
-    return { page: 'help', id: '', hash };
+    return { page: 'faq', id: '', hash: '#/faq' };
   }
   if (anchor === 'company') {
-    return { page: 'howItWorks', id: '', hash };
+    return { page: 'home', id: '', hash: '#how-to-use' };
   }
   if (anchor === 'pricing') {
     return { page: 'pricing', id: '', hash };
   }
   if (anchor === 'calendar' || anchor === 'features') {
-    return { page: 'calendar', id: '', hash };
+    return { page: 'dashboard', id: '', hash: '#calendar' };
   }
   if (HOME_ANCHORS.has(anchor)) {
     return { page: 'home', id: '', hash };
@@ -150,7 +154,7 @@ function scrollToHomeHash(hash: string, behavior: ScrollBehavior) {
   const targetId = hash.slice(1);
   const target =
     document.getElementById(targetId) ??
-    (targetId === 'features' ? document.getElementById('calendar') : null);
+    (targetId === 'calendar' ? document.getElementById('dashboard-calendar-heading') : null);
   if (target) {
     target.scrollIntoView({ behavior });
   } else {
@@ -171,7 +175,6 @@ function parseCleanPathRoute(pathname: string): RouteState {
   if (parts.length === 1) {
     switch (head) {
       case 'dashboard':
-      case 'calendar':
       case 'reminders':
       case 'profile':
       case 'guides':
@@ -183,13 +186,15 @@ function parseCleanPathRoute(pathname: string): RouteState {
       case 'pricing':
       case 'auth':
         return { page: head, id: '', hash: `#/${head}` };
+      case 'calendar':
+        return { page: 'dashboard', id: '', hash: '#calendar' };
+      case 'faq':
+        return { page: 'faq', id: '', hash: '#/faq' };
       case 'how-it-works':
-        return { page: 'howItWorks', id: '', hash: '#/how-it-works' };
+        return { page: 'home', id: '', hash: '#how-to-use' };
       case 'report-bug':
       case 'bugs':
         return { page: 'reportBug', id: '', hash: `#/${head}` };
-      case 'faq':
-        return { page: 'help', id: '', hash: '#/help' };
       case 'home':
         return { page: 'home', id: '', hash: '#home' };
       default:
@@ -263,7 +268,6 @@ function getInitialNavSnapshot(): HistoryNavSnapshot {
 
 function getAppSection(page: PageKey): AppSectionKey | null {
   if (page === 'dashboard' || page === 'sub') return 'dashboard';
-  if (page === 'calendar') return 'calendar';
   if (page === 'reminders') return 'reminders';
   if (page === 'profile') return 'profile';
   return null;
@@ -519,7 +523,7 @@ function AppContent() {
       if (isTraversal) {
         pendingScrollActionRef.current = { type: 'restore', y: savedY };
       } else if (
-        nextRoute.page === 'home' &&
+        (nextRoute.page === 'home' || nextRoute.page === 'dashboard') &&
         !nextRoute.hash.startsWith('#/') &&
         nextRoute.hash.length > 1
       ) {
@@ -562,6 +566,17 @@ function AppContent() {
           displayedRouteRef.current = nextRoute;
           setDisplayedRoute(nextRoute);
           setLoadedComponent(() => Comp);
+          if (
+            nextRoute.page === 'dashboard' &&
+            !nextRoute.hash.startsWith('#/') &&
+            nextRoute.hash.length > 1
+          ) {
+            pendingScrollActionRef.current = {
+              type: 'anchor',
+              hash: nextRoute.hash,
+              behavior: 'instant' as ScrollBehavior,
+            };
+          }
           setRenderTick((t) => t + 1);
         })
         .catch(() => {
@@ -585,8 +600,8 @@ function AppContent() {
       if (isTraversal) {
         pendingScrollActionRef.current = { type: 'restore', y: savedY };
         setRenderTick((t) => t + 1);
-      } else if (nextRoute.page === 'home' && !nextRoute.hash.startsWith('#/')) {
-        scrollToHomeHash(nextRoute.hash, 'auto');
+      } else if ((nextRoute.page === 'home' || nextRoute.page === 'dashboard') && !nextRoute.hash.startsWith('#/')) {
+        scrollToHomeHash(nextRoute.hash, 'smooth');
       } else if (nextRoute.hash !== currentRoute.hash) {
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
@@ -710,8 +725,9 @@ function AppContent() {
         </Suspense>
       )}
 
-      <DashboardCornerControl />
+      <TopDatePill showMiniCard={page === 'home'} />
       <ThemeToggle />
+      <QuickNavFab />
       <OfflineIndicator />
     </div>
   );

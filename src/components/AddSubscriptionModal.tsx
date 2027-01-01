@@ -36,6 +36,7 @@ import {
   SubscriptionCategory,
   SubscriptionPlan,
 } from '../types';
+import { DatePill } from './DatePill';
 import { ModalDialog } from './ModalDialog';
 
 const MAX_SUBSCRIPTIONS = LOCAL_MAX_SUBSCRIPTIONS;
@@ -70,6 +71,15 @@ function getDeviceLocalTodayIso(): string {
 function addLocalDaysIso(baseIso: string, days: number): string {
   const [y, m, d] = baseIso.split('-').map(Number);
   const dt = new Date(y, (m || 1) - 1, (d || 1) + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function isoToLocalDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y || 2027, (m || 1) - 1, d || 1);
+}
+
+function localDateToIso(dt: Date): string {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 }
 
@@ -826,18 +836,18 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
               </button>
             </div>
             {dateMode === 'pick' && (
-              <input
-                name="purchaseDate"
-                type="date"
-                aria-label="Date you last paid"
-                max={todayIso}
-                value={purchaseDate}
-                onChange={(e) => {
-                  setPurchaseDate(e.target.value);
-                  clearError('purchaseDate');
-                }}
-                className={INPUT_CLASS}
-              />
+              <div className="pt-1">
+                <DatePill
+                  label="Date you last paid"
+                  value={isoToLocalDate(purchaseDate)}
+                  maxDate={isoToLocalDate(todayIso)}
+                  align="start"
+                  onChange={(d) => {
+                    setPurchaseDate(localDateToIso(d));
+                    clearError('purchaseDate');
+                  }}
+                />
+              </div>
             )}
           </div>
         )}
@@ -903,7 +913,7 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
 
                 {isTrial && (
                   <>
-                    <label className="block font-medium text-[15px] text-black">
+                    <div className="block font-medium text-[15px] text-black space-y-1.5">
                       <span className="flex items-baseline justify-between gap-2">
                         <span>When does it end?</span>
                         {errors.trialEndDate && (
@@ -912,18 +922,17 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                           </span>
                         )}
                       </span>
-                      <input
-                        name="trialEndDate"
-                        type="date"
-                        min={todayIso}
-                        value={trialEndDate}
-                        onChange={(e) => {
-                          setTrialEndDate(e.target.value);
+                      <DatePill
+                        label="Trial end date"
+                        value={isoToLocalDate(trialEndDate)}
+                        minDate={isoToLocalDate(todayIso)}
+                        align="start"
+                        onChange={(d) => {
+                          setTrialEndDate(localDateToIso(d));
                           clearError('trialEndDate');
                         }}
-                        className={INPUT_CLASS}
                       />
-                    </label>
+                    </div>
                     <label className="block font-medium text-[15px] text-black">
                       <span className="flex items-baseline justify-between gap-2">
                         <span>Price after trial ({currencySymbol})</span>

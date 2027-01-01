@@ -30,8 +30,8 @@ export default defineConfig(() => {
           short_name: 'ByeFee',
           description:
             'Track subscriptions and free trials in India, see cancel-by dates, and export calendar reminders before you are charged.',
-          theme_color: '#ffffff',
-          background_color: '#ffffff',
+          theme_color: '#0a0a0a',
+          background_color: '#0a0a0a',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',

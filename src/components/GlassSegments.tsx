@@ -50,8 +50,6 @@ export interface GlassSegmentsProps {
   size?: 'sm' | 'md';
   /** Render as <nav> links instead of tablist buttons */
   asNav?: boolean;
-  /** Play subtle synthesized Detent tick on user selection / drag crossings */
-  sounds?: boolean;
   className?: string;
 }
 
@@ -139,43 +137,6 @@ function rubberBand(overshoot: number, limit: number, coefficient = 0.55): numbe
   return overshoot < 0 ? -banded : banded;
 }
 
-// Polite synthesized Detent tick (matches PieceSound.Cue.tick pitch steps on the pentatonic scale)
-let sharedAudioCtx: AudioContext | null = null;
-const PENTATONIC = [0, 2, 4, 7, 9];
-
-function playTick(step: number) {
-  if (typeof window === 'undefined') return;
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
-    if (sharedAudioCtx.state === 'suspended') {
-      void sharedAudioCtx.resume().catch(() => {});
-    }
-    const ctx = sharedAudioCtx;
-    const now = ctx.currentTime;
-    const norm = ((step % 15) + 15) % 15;
-    const semitones = PENTATONIC[norm % 5] + 12 * Math.floor(norm / 5);
-    const freq = 2800 * Math.pow(2, semitones / 30);
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq * 0.5, now);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.25, now + 0.012);
-
-    gain.gain.setValueAtTime(0.032, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.02);
-  } catch {
-    // Ignore audio errors when autoplay is blocked
-  }
-}
-
 // Transform-independent local coordinates so scrolled navbar scaling never shifts edges.
 function measureSegment(track: HTMLElement, el: HTMLElement | null): SegRect | null {
   if (!el || el.offsetWidth <= 0 || el.offsetHeight <= 0) return null;
@@ -211,7 +172,6 @@ export function GlassSegments({
   fullWidth = false,
   size = 'md',
   asNav = false,
-  sounds = false,
   className = '',
 }: GlassSegmentsProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -550,10 +510,9 @@ export function GlassSegments({
       const nearest = findNearestIndex(center);
       if (nearest !== d.hoverIndex) {
         d.hoverIndex = nearest;
-        if (sounds) playTick(nearest);
       }
     },
-    [applyEdges, findNearestIndex, reducedMotion, sounds, activeIndex, styles.insetPx]
+    [applyEdges, findNearestIndex, reducedMotion, activeIndex, styles.insetPx]
   );
 
   const finishDrag = useCallback(
@@ -602,7 +561,6 @@ export function GlassSegments({
       }
 
       if (movedDistance > 6 && targetIdx !== activeIndex) {
-        if (sounds) playTick(targetIdx);
         const item = items[targetIdx];
         if (item) {
           onSelect?.(targetIdx, item);
@@ -612,7 +570,7 @@ export function GlassSegments({
         }
       }
     },
-    [activeIndex, applyEdges, ariaLabel, asNav, findNearestIndex, items, onSelect, sounds]
+    [activeIndex, applyEdges, ariaLabel, asNav, findNearestIndex, items, onSelect]
   );
 
   const trackLayoutClass = `relative flex items-center flex-nowrap ${fullWidth ? 'w-full' : 'w-fit'} ${
@@ -680,7 +638,6 @@ export function GlassSegments({
                   e.preventDefault();
                   return;
                 }
-                if (sounds && index !== activeIndex) playTick(index);
                 onSelect?.(index, item, e);
               }}
               className={itemClasses}
@@ -702,7 +659,6 @@ export function GlassSegments({
                 e.preventDefault();
                 return;
               }
-              if (sounds && index !== activeIndex) playTick(index);
               onSelect?.(index, item, e);
             }}
             className={itemClasses}

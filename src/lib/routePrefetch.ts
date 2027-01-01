@@ -2,7 +2,6 @@ import type { ComponentType } from 'react';
 
 export type LazyPageKey =
   | 'dashboard'
-  | 'calendar'
   | 'reminders'
   | 'profile'
   | 'guides'
@@ -13,7 +12,7 @@ export type LazyPageKey =
   | 'contact'
   | 'reportBug'
   | 'about'
-  | 'howItWorks'
+  | 'faq'
   | 'pricing'
   | 'auth'
   | 'sub'
@@ -23,7 +22,6 @@ export type LazyPageKey =
 // App.tsx to preload a page's module BEFORE swapping the view.
 const ROUTE_LOADERS: Record<LazyPageKey, () => Promise<{ default: ComponentType<any> }>> = {
   dashboard: () => import('../pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
-  calendar: () => import('../pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
   reminders: () => import('../pages/RemindersPage').then((m) => ({ default: m.RemindersPage })),
   profile: () => import('../pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
   guides: () => import('../pages/GuidesPage').then((m) => ({ default: m.GuidesPage })),
@@ -35,8 +33,7 @@ const ROUTE_LOADERS: Record<LazyPageKey, () => Promise<{ default: ComponentType<
   contact: () => import('../pages/ContactPage').then((m) => ({ default: m.ContactPage })),
   reportBug: () => import('../pages/ReportBugPage').then((m) => ({ default: m.ReportBugPage })),
   about: () => import('../pages/AboutPage').then((m) => ({ default: m.AboutPage })),
-  howItWorks: () =>
-    import('../pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage })),
+  faq: () => import('../pages/FaqPage').then((m) => ({ default: m.FaqPage })),
   pricing: () => import('../pages/PricingPage').then((m) => ({ default: m.PricingPage })),
   auth: () => import('../pages/AuthPage').then((m) => ({ default: m.AuthPage })),
   sub: () =>
@@ -92,7 +89,7 @@ function resolveKey(hrefOrKey: string): LazyPageKey | null {
   if (normalized.startsWith('/guides/')) return 'guideDetail';
   if (normalized.startsWith('/sub/') || normalized.startsWith('/subscription/')) return 'sub';
   if (normalized.startsWith('/report-bug') || normalized.startsWith('/bug')) return 'reportBug';
-  if (normalized.startsWith('/how-it-works')) return 'howItWorks';
+  if (normalized.startsWith('/calendar')) return 'dashboard';
   const key = normalized.slice(1).split(/[/?#]/)[0];
   return isLazyPageKey(key) ? key : null;
 }

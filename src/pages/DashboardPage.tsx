@@ -559,7 +559,6 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
         {activeSubscriptions.length > 0 && (
           <GlassSegments
             variant="ink"
-            sounds
             ariaLabel="Filter subscriptions"
             items={filterTabs}
             activeIndex={activeFilterIdx}
@@ -994,7 +993,11 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
 
       {/* 8. Calendar */}
       {!effectiveError && (
-        <section aria-labelledby="dashboard-calendar-heading" className="mt-6">
+        <section
+          id="calendar"
+          aria-labelledby="dashboard-calendar-heading"
+          className="mt-6 scroll-mt-24"
+        >
           <div className="mb-3">
             <h2
               id="dashboard-calendar-heading"

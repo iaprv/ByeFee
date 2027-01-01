@@ -10,7 +10,6 @@ interface AuthPageProps {
 
 const ALLOWED_RETURN_PREFIXES = [
   '/dashboard',
-  '/calendar',
   '/reminders',
   '/profile',
   '/sub/',
@@ -197,7 +196,6 @@ export function AuthPage({ onNavigate }: AuthPageProps) {
         <GlassSegments
           variant="ink"
           fullWidth
-          sounds
           ariaLabel="Account access mode"
           items={[
             { key: 'login', label: 'Login' },

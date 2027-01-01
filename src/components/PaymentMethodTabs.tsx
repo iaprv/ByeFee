@@ -44,7 +44,6 @@ export function PaymentMethodTabs({ value, onChange, className = '' }: PaymentMe
       <div className="hidden lg:block overflow-x-auto pb-1">
         <GlassSegments
           variant="ink"
-          sounds
           ariaLabel="How you pay"
           items={GUIDE_PAY_METHODS.map((opt) => ({ key: opt, label: getPaymentRailLabel(opt) }))}
           activeIndex={activeIdx}

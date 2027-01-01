@@ -2,11 +2,10 @@ import { Plus } from 'lucide-react';
 import React from 'react';
 import { GlassSegments, type GlassSegmentItem } from './GlassSegments';
 
-export type AppSectionKey = 'dashboard' | 'calendar' | 'reminders' | 'profile';
+export type AppSectionKey = 'dashboard' | 'reminders' | 'profile';
 
 const APP_TABS: GlassSegmentItem[] = [
   { key: 'dashboard', label: 'My list', href: '/dashboard' },
-  { key: 'calendar', label: 'Calendar', href: '/calendar' },
   { key: 'reminders', label: 'Reminders', href: '/reminders' },
   { key: 'profile', label: 'Profile', href: '/profile' },
 ];
@@ -27,7 +26,6 @@ export function AppSectionTabs({
           asNav
           variant="ink"
           size="sm"
-          sounds
           ariaLabel="App sections"
           items={APP_TABS}
           activeIndex={activeIndex}
