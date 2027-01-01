@@ -49,7 +49,15 @@ export interface SwipeDeckProps<T> {
   trailingBadge?: SwipeDeckBadge | null;
   topBadge?: SwipeDeckBadge | null;
   compactBadges?: boolean;
-  onSwipe: (edge: SwipeEdge, item: T) => void;
+  /** When true, clicking/tapping the top card plays the swipe-throw animation to advance cards. */
+  throwOnTap?: boolean;
+  /** Edge direction used when throwOnTap animates the card off. Defaults to 'trailing'. */
+  tapThrowEdge?: SwipeEdge;
+  /** Disables upward swipe action (e.g. Save). */
+  disableTopSwipe?: boolean;
+  /** Prevents throwing the last remaining card away into an empty state. */
+  keepAtLeastOne?: boolean;
+  onSwipe: (edge: SwipeEdge, item: T, source?: 'swipe' | 'tap') => void;
   onTap?: (item: T) => void;
   renderCard: (item: T, isTop: boolean) => React.ReactNode;
   className?: string;
@@ -83,6 +91,10 @@ export function SwipeDeck<T>({
   trailingBadge,
   topBadge,
   compactBadges = false,
+  throwOnTap = false,
+  tapThrowEdge = 'trailing',
+  disableTopSwipe = false,
+  keepAtLeastOne = false,
   onSwipe,
   onTap,
   renderCard,
@@ -190,14 +202,19 @@ export function SwipeDeck<T>({
 
   const heading: { edge: SwipeEdge; progress: number } | null = (() => {
     const x = tx / thresholdX;
-    const y = Math.max(-ty, 0) / thresholdY;
+    const y = disableTopSwipe ? 0 : Math.max(-ty, 0) / thresholdY;
     if (Math.max(Math.abs(x), y) <= 0.05) return null;
     if (y > Math.abs(x)) return { edge: 'top', progress: Math.min(y, 1) };
     return { edge: x > 0 ? 'trailing' : 'leading', progress: Math.min(Math.abs(x), 1) };
   })();
 
   const throwTop = useCallback(
-    (edge: SwipeEdge, vectorX?: number, vectorY?: number) => {
+    (
+      edge: SwipeEdge,
+      vectorX?: number,
+      vectorY?: number,
+      source: 'swipe' | 'tap' = 'swipe'
+    ) => {
       if (isThrowing || items.length === 0) return;
       const topItem = items[0];
       setIsThrowing(true);
@@ -206,12 +223,14 @@ export function SwipeDeck<T>({
       const dirY = vectorY ?? (edge === 'top' ? -1 : -0.1);
       const norm = Math.max(Math.abs(dirX), Math.abs(dirY), 1);
       const travel = Math.max(size.width, size.height) * 1.7;
+      const baseTx = source === 'tap' ? 0 : tx;
+      const baseTy = source === 'tap' ? 0 : ty;
 
       if (reducedMotion) {
         setThrowFade(0);
       } else {
-        setTx(tx + (dirX / norm) * travel);
-        setTy(ty + (dirY / norm) * travel);
+        setTx(baseTx + (dirX / norm) * travel);
+        setTy(baseTy + (dirY / norm) * travel);
       }
 
       throwTimerRef.current = window.setTimeout(
@@ -221,7 +240,7 @@ export function SwipeDeck<T>({
           setTy(0);
           setThrowFade(1);
           setIsThrowing(false);
-          onSwipe(edge, topItem);
+          onSwipe(edge, topItem, source);
         },
         reducedMotion ? 190 : 310
       );
@@ -301,7 +320,15 @@ export function SwipeDeck<T>({
     if (!state.moved) {
       setTx(0);
       setTy(0);
-      if (items[0]) onTap?.(items[0]);
+      if (items[0]) {
+        if (throwOnTap && items.length > 1) {
+          const dirX = tapThrowEdge === 'leading' ? -1 : tapThrowEdge === 'top' ? 0 : 1;
+          const dirY = tapThrowEdge === 'top' ? -1 : -0.14;
+          throwTop(tapThrowEdge, dirX, dirY, 'tap');
+        } else {
+          onTap?.(items[0]);
+        }
+      }
       return;
     }
 
@@ -310,10 +337,20 @@ export function SwipeDeck<T>({
     const projX = dx + state.vx * 0.14;
     const projY = dy + state.vy * 0.14;
 
-    if (-projY > thresholdY && Math.abs(projY) > Math.abs(projX)) {
-      throwTop('top', projX, projY);
+    if (!disableTopSwipe && -projY > thresholdY && Math.abs(projY) > Math.abs(projX)) {
+      if (keepAtLeastOne && items.length <= 1) {
+        setTx(0);
+        setTy(0);
+      } else {
+        throwTop('top', projX, projY);
+      }
     } else if (Math.abs(projX) > thresholdX) {
-      throwTop(projX > 0 ? 'trailing' : 'leading', projX, projY);
+      if (keepAtLeastOne && items.length <= 1) {
+        setTx(0);
+        setTy(0);
+      } else {
+        throwTop(projX > 0 ? 'trailing' : 'leading', projX, projY);
+      }
     } else {
       setTx(0);
       setTy(0);

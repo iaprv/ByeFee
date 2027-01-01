@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { navigateTo } from '../lib/router';
 import {
   daysUntil,
-  downloadIcsReminders,
   formatDisplayDate,
   formatMoney,
   formatPaymentRailBadge,
@@ -50,7 +48,7 @@ export function UpcomingSwipeDeck({
   windowDays = 5,
   className = '',
 }: UpcomingSwipeDeckProps) {
-  const { subscriptions, profile, reminders } = useAuth();
+  const { subscriptions, profile } = useAuth();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const currency = profile?.currency ?? 'INR';
@@ -95,53 +93,33 @@ export function UpcomingSwipeDeck({
     });
   }, [subscriptions, windowDays, currency]);
 
-  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
-  const [notice, setNotice] = useState('');
+  const [cycleOffset, setCycleOffset] = useState(0);
 
-  // Reset dismissals whenever the underlying subscription list changes significantly.
+  // Reset cycle order whenever the underlying subscription list changes.
   const baseKey = useMemo(() => baseItems.map((i) => i.id).join('|'), [baseItems]);
   useEffect(() => {
-    setDismissedIds((prev) => {
-      const valid = new Set(baseItems.map((i) => i.id));
-      const next = new Set<string>();
-      prev.forEach((id) => {
-        if (valid.has(id)) next.add(id);
-      });
-      return next.size === prev.size ? prev : next;
-    });
-  }, [baseKey, baseItems]);
+    setCycleOffset(0);
+  }, [baseKey]);
 
-  const deckItems = useMemo(
-    () => baseItems.filter((item) => !dismissedIds.has(item.id)),
-    [baseItems, dismissedIds]
-  );
+  const deckItems = useMemo(() => {
+    if (baseItems.length <= 1) return baseItems;
+    const shift = ((cycleOffset % baseItems.length) + baseItems.length) % baseItems.length;
+    return shift === 0 ? baseItems : [...baseItems.slice(shift), ...baseItems.slice(0, shift)];
+  }, [baseItems, cycleOffset]);
 
   const handleSwipe = useCallback(
-    (edge: SwipeEdge, item: DeckCardItem) => {
-      setDismissedIds((prev) => {
-        const next = new Set(prev);
-        next.add(item.id);
-        return next;
-      });
-
-      if (edge === 'top' && item.sub) {
-        const leadDays = reminders?.leadDays ?? [3, 1];
-        const hinglish = Boolean(reminders?.hinglish);
-        const ok = downloadIcsReminders([item.sub], leadDays, hinglish, currency);
-        setNotice(ok ? `Saved ${item.sub.name} to calendar.` : 'No upcoming date to save.');
-        window.setTimeout(() => setNotice(''), 2200);
+    (edge: SwipeEdge) => {
+      if (baseItems.length <= 1) return;
+      if (edge === 'leading') {
+        // Swipe left → previous card
+        setCycleOffset((prev) => (prev - 1 + baseItems.length) % baseItems.length);
+      } else if (edge === 'trailing') {
+        // Swipe right (or tap) → next card
+        setCycleOffset((prev) => (prev + 1) % baseItems.length);
       }
     },
-    [reminders, currency]
+    [baseItems.length]
   );
-
-  const handleTap = useCallback((item: DeckCardItem) => {
-    if (item.sub) {
-      navigateTo(`/sub/${item.sub.id}`);
-    } else {
-      navigateTo('/dashboard');
-    }
-  }, []);
 
   // Card colors: white / graphite surface and crisp ink with the transparent ship mark in the top-right corner.
   const cardBg = isDark ? '#1c1c1c' : '#ffffff';
@@ -160,21 +138,14 @@ export function UpcomingSwipeDeck({
           cornerRadius={radius}
           stackOffsetY={mini || compact ? 7 : 9}
           compactBadges={mini || compact}
-          emptyMessage="All caught up"
-          emptyAction={
-            baseItems.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setDismissedIds(new Set())}
-                className="mt-1 text-[11px] font-semibold underline underline-offset-2 cursor-pointer"
-                style={{ color: ink }}
-              >
-                Show again
-              </button>
-            ) : undefined
-          }
+          leadingBadge={null}
+          trailingBadge={null}
+          topBadge={null}
+          disableTopSwipe
+          keepAtLeastOne
+          throwOnTap
+          tapThrowEdge="trailing"
           onSwipe={handleSwipe}
-          onTap={handleTap}
           className="w-full h-full"
           renderCard={(item) => (
             <div
@@ -251,15 +222,6 @@ export function UpcomingSwipeDeck({
           )}
         />
       </div>
-      {notice && (
-        <p
-          role="status"
-          style={{ color: isDark ? '#fafafa' : '#0a0a0a' }}
-          className="text-[11px] font-medium px-1 mt-1 truncate"
-        >
-          {notice}
-        </p>
-      )}
     </div>
   );
 }

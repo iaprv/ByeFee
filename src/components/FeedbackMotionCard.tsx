@@ -44,7 +44,6 @@ export function FeedbackMotionCard({ inline = false }: FeedbackMotionCardProps) 
   const ticket = (
     <MotionCard
       cornerRadius={20}
-      disableMotion
       style={{
         fill: 'rgba(220, 14, 24, 0.78)',
         foreground: '#ffffff',
