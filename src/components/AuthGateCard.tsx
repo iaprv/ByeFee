@@ -1,4 +1,6 @@
-import { ArrowRight, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
+import LinkButton from '@/components/ui/link-button';
+import { navigateTo } from '../lib/router';
 
 interface AuthGateCardProps {
   title?: string;
@@ -8,14 +10,16 @@ interface AuthGateCardProps {
 
 export function AuthGateCard({
   title = 'Sign in to access your ByeFee account',
-  description = 'Your subscriptions, free trials, cancel-by dates, and reminder preferences sync privately across devices.',
+  description = 'Your subscriptions, free trials, cancel-by dates, and reminders stay private on all your devices.',
   onNavigate,
 }: AuthGateCardProps) {
   const handleGo = () => {
     try {
-      const current = window.location.hash;
-      if (current.startsWith('#/') && !current.startsWith('#/auth')) {
-        sessionStorage.setItem('byefee-return-to', current.slice(1));
+      const path = window.location.pathname || '/';
+      if (path.startsWith('/') && path !== '/' && !path.startsWith('/auth')) {
+        sessionStorage.setItem('byefee-return-to', path);
+      } else if (window.location.hash.startsWith('#/') && !window.location.hash.startsWith('#/auth')) {
+        sessionStorage.setItem('byefee-return-to', window.location.hash.slice(1));
       }
     } catch {
       // Ignore storage errors
@@ -23,7 +27,7 @@ export function AuthGateCard({
     if (onNavigate) {
       onNavigate('/auth');
     } else {
-      window.location.hash = '#/auth';
+      navigateTo('/auth');
     }
   };
 
@@ -38,14 +42,19 @@ export function AuthGateCard({
       <p className="text-[15px] leading-[1.6] text-black max-w-[42ch] mx-auto mb-7">
         {description}
       </p>
-      <button
-        type="button"
+      <LinkButton
+        btnText="Login / Register"
+        mobileText="Login / Register"
+        textColor="currentColor"
+        hoverColor="currentColor"
+        clickedColor="currentColor"
+        compact={false}
+        disableNavigation
+        liquidGlass
         onClick={handleGo}
-        className="liquid-glass-cta inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-medium text-white cursor-pointer"
-      >
-        <span>Login / Register</span>
-        <ArrowRight className="w-4 h-4" aria-hidden="true" />
-      </button>
+        iconClassName="size-4 max-[1025px]:size-4 max-md:size-4"
+        className="mx-auto inline-flex items-center justify-center rounded-full px-6 py-3 text-[15px] max-[1025px]:text-[15px] max-md:text-[15px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+      />
     </div>
   );
 }

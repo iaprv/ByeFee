@@ -466,6 +466,20 @@ export function toMonthlyAmount(
 }
 
 export function getTodayIso(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fallback to browser local date if Intl timezone formatting fails
+  }
   return dateToIso(new Date());
 }
 
@@ -555,14 +569,13 @@ export function getCancelStatus(sub: Subscription): { text: string; urgent: bool
   if (isExpiredTrial(sub)) return { text: 'Trial ended. Did you keep it?', urgent: true };
   const cDate = cancelByDate(sub);
   const diff = daysUntil(cDate);
-  if (diff < 0) return { text: 'Payment due today. Check your account.', urgent: true };
+  if (diff < 0) return { text: 'Payment due today', urgent: true };
   if (diff === 0) return { text: 'Cancel today', urgent: true };
   return { text: `Cancel by ${formatDisplayDate(cDate)}`, urgent: diff <= 3 };
 }
 
 export function getCurrentMonthKey(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return getTodayIso().slice(0, 7);
 }
 
 export function getTrialCountdown(sub: Subscription): {
@@ -586,9 +599,11 @@ export function getTrialCountdown(sub: Subscription): {
   const countdownLabel =
     endDays === 0 ? 'Ends today' : endDays === 1 ? '1 day left' : `${endDays} days left`;
   const warningText =
-    cancelDays <= 0
-      ? `Cancel today (${formatDisplayDate(cDate)}) to avoid being charged.`
-      : `Cancel by ${formatDisplayDate(cDate)} to avoid being charged.`;
+    endDays === 0
+      ? 'Payment due today. Check your account.'
+      : cancelDays <= 0
+        ? `Cancel today (${formatDisplayDate(cDate)}) to avoid being charged.`
+        : `Cancel by ${formatDisplayDate(cDate)} to avoid being charged.`;
   return {
     daysLeft: endDays,
     countdownLabel,
@@ -770,8 +785,8 @@ export function downloadIcsReminders(
     const meta = PAYMENT_RAIL_META[rail];
     const railDetail = formatPaymentRailBadge(s);
     const summaryLabel = s.trial
-      ? `ByeFee: ${s.name} trial ends (${formatMoney(s.amount, currency)})`
-      : `ByeFee: ${s.name} renewal (${formatMoney(s.amount, currency)})`;
+      ? `Cancel ${s.name} today or pay ${formatMoney(s.amount, currency)}`
+      : `Cancel ${s.name} today or pay ${formatMoney(s.amount, currency)}`;
 
     return payDates.flatMap((payDate) => {
       const end = new Date(payDate.getFullYear(), payDate.getMonth(), payDate.getDate() + 1);

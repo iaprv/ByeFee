@@ -1,5 +1,3 @@
-import { useReveal } from '../hooks/useReveal';
-
 const STEPS = [
   {
     number: '01.',
@@ -28,7 +26,7 @@ const TRUST_PILLARS = [
   },
   {
     title: 'Your data stays with you',
-    text: 'Everything saves automatically in your browser. Sign in to sync across devices, or delete your data anytime.',
+    text: 'Everything saves automatically in your browser. Sign in to keep your list on other devices, or delete your data anytime.',
   },
   {
     title: 'Honest about limits',
@@ -37,20 +35,12 @@ const TRUST_PILLARS = [
 ];
 
 export function HowItWorksSection() {
-  const topReveal = useReveal();
-  const pillarsReveal = useReveal();
-
   return (
     <section
       id="company"
       className="relative max-w-[1600px] mx-auto px-6 sm:px-10 lg:px-16 xl:px-24 py-16 lg:py-24 border-t border-black/[0.08] scroll-mt-24"
     >
-      <div
-        ref={topReveal.ref}
-        className={`liquid-glass-card p-6 sm:p-8 lg:p-10 mb-6 reveal ${
-          topReveal.visible ? 'is-visible' : ''
-        }`}
-      >
+      <div className="liquid-glass-card p-6 sm:p-8 lg:p-10 mb-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
           <div className="lg:col-span-5">
             <p className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-black mb-2.5">
@@ -61,7 +51,7 @@ export function HowItWorksSection() {
               Built to give you back clarity and cash
             </h2>
             <p className="text-[16px] leading-[1.6] text-black max-w-[42ch]">
-              Subscription billing is designed to be easy to start and exhausting to stop. ByeFee balances the ledger with transparent tracking and effortless exits.
+              Subscriptions are designed to be easy to start and exhausting to stop. ByeFee gives you a clear view and simple steps to leave.
             </p>
           </div>
 
@@ -92,13 +82,11 @@ export function HowItWorksSection() {
         </div>
       </div>
 
-      <div ref={pillarsReveal.ref} className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {TRUST_PILLARS.map((item, idx) => (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {TRUST_PILLARS.map((item) => (
           <div
             key={item.title}
-            className={`liquid-glass-card p-6 reveal reveal-delay-${idx + 1} ${
-              pillarsReveal.visible ? 'is-visible' : ''
-            }`}
+            className="liquid-glass-card p-6"
           >
             <h3 className="font-display font-bold text-[18px] tracking-[-0.02em] text-black mb-1.5">
               {item.title}

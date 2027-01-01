@@ -6,7 +6,7 @@ export function Footer() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-8">
         <div>
           <a
-            href="#home"
+            href="/"
             aria-label="ByeFee Home"
             className="inline-flex items-center transition-opacity duration-150 hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black rounded-sm"
           >
@@ -21,28 +21,37 @@ export function Footer() {
           aria-label="Footer navigation"
           className="flex flex-wrap items-center gap-x-7 gap-y-3 text-[13px] font-medium text-black"
         >
-          <a href="#/dashboard" className="apple-link">
-            Dashboard
+          <a href="/dashboard" className="apple-link">
+            My list
           </a>
-          <a href="#/about" className="apple-link">
+          <a href="/how-it-works" className="apple-link">
+            How it works
+          </a>
+          <a href="/calendar" className="apple-link">
+            Calendar
+          </a>
+          <a href="/pricing" className="apple-link">
+            Pricing
+          </a>
+          <a href="/about" className="apple-link">
             About
           </a>
-          <a href="#/guides" className="apple-link">
+          <a href="/guides" className="apple-link">
             Guides
           </a>
-          <a href="#/help" className="apple-link">
+          <a href="/help" className="apple-link">
             Help
           </a>
-          <a href="#/contact" className="apple-link">
+          <a href="/contact" className="apple-link">
             Contact
           </a>
-          <a href="#/report-bug" className="apple-link">
+          <a href="/report-bug" className="apple-link">
             Report a bug
           </a>
-          <a href="#/privacy" className="apple-link">
+          <a href="/privacy" className="apple-link">
             Privacy
           </a>
-          <a href="#/terms" className="apple-link">
+          <a href="/terms" className="apple-link">
             Terms
           </a>
         </nav>

@@ -3,7 +3,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../components/AppShell';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
-import { createSupportTicket, listSupportTickets } from '../lib/dataService';
+import { navigateTo } from '../lib/router';
 import type { SupportTicket } from '../types';
 
 const SUPPORT_EMAIL = 'byefee.in@gmail.com';
@@ -21,7 +21,7 @@ const BUG_CATEGORIES = [
   'Wrong date or calculation',
   'Calendar or reminder export',
   'Fill from screenshot',
-  'Sign-in or sync issue',
+  'Sign-in issue',
   '3D wallet issue',
   'Other bug',
 ] as const;
@@ -58,7 +58,8 @@ export function ReportBugPage() {
       setBugTickets([]);
       return;
     }
-    void listSupportTickets(user.uid)
+    void import('../lib/dataService')
+      .then(({ listSupportTickets }) => listSupportTickets(user.uid))
       .then((items) => setBugTickets(items.filter((t) => t.subject.startsWith('[Bug]'))))
       .catch((err) => console.error('Could not load bug reports', err));
   }, [user]);
@@ -120,7 +121,7 @@ export function ReportBugPage() {
     }
 
     if (!user) {
-      window.location.hash = '#/auth';
+      navigateTo('/auth');
       return;
     }
     if (!user.emailVerified) {
@@ -135,6 +136,7 @@ export function ReportBugPage() {
       const safeMessage = formattedReport.slice(0, 2000);
       const safeEmail = (contactEmail.trim() || user.email || 'user@byefee.app').slice(0, 160);
 
+      const { createSupportTicket, listSupportTickets } = await import('../lib/dataService');
       await createSupportTicket(user.uid, {
         type: 'help',
         subject: safeSubject,
@@ -346,7 +348,7 @@ export function ReportBugPage() {
                         <span className="font-semibold text-[14px] text-black">
                           {t.subject.replace(/^\[Bug\]\s*/, '')}
                         </span>
-                        <span className="text-[10.5px] uppercase tracking-[0.04em] font-semibold border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black shrink-0">
+                        <span className="text-[12px] uppercase tracking-[0.04em] font-semibold border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black shrink-0">
                           {t.status.replace('_', ' ')}
                         </span>
                       </div>
@@ -366,17 +368,17 @@ export function ReportBugPage() {
             </h3>
             <ul className="space-y-2">
               <li>
-                <a href="#/help" className="apple-link">
+                <a href="/help" className="apple-link">
                   Help and FAQs
                 </a>
               </li>
               <li>
-                <a href="#/contact" className="apple-link">
+                <a href="/contact" className="apple-link">
                   Contact ByeFee
                 </a>
               </li>
               <li>
-                <a href="#/guides" className="apple-link">
+                <a href="/guides" className="apple-link">
                   Cancellation guides
                 </a>
               </li>

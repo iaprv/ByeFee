@@ -10,6 +10,7 @@ import {
   mirrorSyncedWorkspaceToLocal,
 } from '../lib/localDataService';
 import { ReminderSettings, Subscription, UserProfile } from '../types';
+import { NAV_EVENT } from '../lib/router';
 
 let authModulesPromise: Promise<{
   firebase: typeof import('../lib/firebase');
@@ -347,12 +348,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('hashchange', onRouteChange);
     window.addEventListener('popstate', onRouteChange);
+    window.addEventListener(NAV_EVENT, onRouteChange);
     window.addEventListener('storage', onStorageChange);
 
     return () => {
       mountedRef.current = false;
       window.removeEventListener('hashchange', onRouteChange);
       window.removeEventListener('popstate', onRouteChange);
+      window.removeEventListener(NAV_EVENT, onRouteChange);
       window.removeEventListener('storage', onStorageChange);
       authUnsubRef.current?.();
       authUnsubRef.current = null;

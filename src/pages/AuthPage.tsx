@@ -187,9 +187,9 @@ export function AuthPage({ onNavigate }: AuthPageProps) {
         </h1>
         <p className="text-[14.5px] text-black mb-6">
           {mode === 'login'
-            ? 'Sign in to sync your subscriptions, free trials, and cancel-by reminders across devices.'
+            ? 'Sign in to keep your subscriptions, free trials, and reminders on all your devices.'
             : mode === 'register'
-              ? 'Create a free ByeFee account to keep your subscriptions synced privately.'
+              ? 'Create a free ByeFee account to keep your subscriptions private on all your devices.'
               : 'Enter your email and we will send you a password reset link.'}
         </p>
 
@@ -240,7 +240,7 @@ export function AuthPage({ onNavigate }: AuthPageProps) {
           <span>Continue with Google</span>
         </button>
 
-        <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.06em] text-black">
+        <div className="my-5 flex items-center gap-3 text-[12px] uppercase tracking-[0.06em] text-black">
           <div className="h-px flex-1 bg-black/20" />
           <span>or with email</span>
           <div className="h-px flex-1 bg-black/20" />

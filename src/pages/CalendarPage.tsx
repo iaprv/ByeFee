@@ -146,7 +146,7 @@ export function CalendarPage() {
               >
                 <span className="leading-none">{dayNum}</span>
                 {hasCharge && (
-                  <span className="text-[9px] sm:text-[11px] leading-tight font-medium opacity-95 truncate max-w-full px-0.5">
+                  <span className="text-[12px] leading-tight font-medium opacity-95 truncate max-w-full px-0.5">
                     {dueLabel}
                   </span>
                 )}
@@ -181,7 +181,7 @@ export function CalendarPage() {
                 className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[14px]"
               >
                 <a
-                  href={`#/sub/${ev.sub.id}`}
+                  href={`/sub/${ev.sub.id}`}
                   className="text-black hover:underline underline-offset-4 transition-colors"
                 >
                   <span className="font-mono font-semibold text-black mr-2 tabular-nums">
@@ -189,7 +189,7 @@ export function CalendarPage() {
                     {currentMonthDate.toLocaleDateString('en-IN', { month: 'short' })}
                   </span>
                   {ev.sub.name}
-                  <span className="ml-2 text-[11.5px] text-black/65">
+                  <span className="ml-2 text-[12px] text-black/65">
                     {formatPaymentRailBadge(ev.sub)}
                   </span>
                   {ev.sub.trial ? ' · Free trial ends' : ''}

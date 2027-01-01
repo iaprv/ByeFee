@@ -3,7 +3,7 @@ import { AppShell } from '../components/AppShell';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
-import { buildExportPayload, createSubscription, updateUserProfile } from '../lib/dataService';
+import { navigateTo } from '../lib/router';
 import {
   buildLocalExportPayload,
   deleteAllLocalData,
@@ -80,7 +80,7 @@ export function ProfilePage() {
     const cleanBudget = Math.max(0, Number(monthlyBudget) || 0);
 
     if (!isLocalMode && user && !user.emailVerified) {
-      setErrorMsg('Please verify your email address before saving synced profile settings.');
+      setErrorMsg('Please verify your email address before saving your profile settings.');
       return;
     }
 
@@ -93,6 +93,7 @@ export function ProfilePage() {
           monthlyBudget: cleanBudget,
         });
       } else {
+        const { updateUserProfile } = await import('../lib/dataService');
         await updateUserProfile(user.uid, {
           displayName: cleanName || 'ByeFee User',
           currency,
@@ -117,7 +118,7 @@ export function ProfilePage() {
       const payload =
         isLocalMode || !user
           ? buildLocalExportPayload()
-          : await buildExportPayload(user.uid);
+          : await (await import('../lib/dataService')).buildExportPayload(user.uid);
       downloadFile(
         `byefee-backup-${getTodayIso()}.json`,
         JSON.stringify(payload, null, 2),
@@ -156,6 +157,7 @@ export function ProfilePage() {
           setErrorMsg('Please verify your email before restoring data to your account.');
           return;
         }
+        const { createSubscription } = await import('../lib/dataService');
         const existingKeys = new Set(subscriptions.map((s) => makeRestoreKey(s)));
         let added = 0;
         let skipped = 0;
@@ -236,7 +238,7 @@ export function ProfilePage() {
     setBusy(true);
     try {
       await deleteAccount(usesPassword ? deletePassword : undefined);
-      window.location.hash = '#home';
+      navigateTo('/');
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
       if (
@@ -260,12 +262,12 @@ export function ProfilePage() {
 
   const syncLine =
     syncStatus === 'synced'
-      ? `Synced automatically${lastSyncedAt ? ` · Last updated ${new Date(lastSyncedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}`
+      ? `Saved to your account${lastSyncedAt ? ` · Last updated ${new Date(lastSyncedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}`
       : syncStatus === 'syncing'
-        ? 'Syncing changes…'
+        ? 'Saving changes…'
         : syncStatus === 'offline'
-          ? 'Offline — showing your saved browser copy'
-          : 'Saved automatically in this browser';
+          ? 'Offline — showing your saved copy on this device'
+          : 'Saved automatically on this device';
 
   return (
     <AppShell
@@ -284,7 +286,7 @@ export function ProfilePage() {
             <p className="text-[14.5px] leading-[1.6] text-black/80 mb-4 max-w-[60ch]">
               Without signing in, your list stays only on this device. Clearing browser data will delete it. Sign in with Google or email to see the same list on your phone and computer.
             </p>
-            <a href="#/auth" className={BTN_PRIMARY}>
+            <a href="/auth" className={BTN_PRIMARY}>
               Sign in to see this everywhere
             </a>
           </div>
@@ -383,7 +385,7 @@ export function ProfilePage() {
                     className="w-full mt-2 rounded-[14px] border border-black bg-white p-4 space-y-3"
                   >
                     <p className="text-[14px] text-black font-medium">
-                      Confirm your identity to permanently delete your synced account and data.
+                      Confirm your identity to permanently delete your account and saved data.
                     </p>
                     {usesPassword ? (
                       <label className="block text-[13px] font-medium text-black max-w-sm">

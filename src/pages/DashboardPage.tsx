@@ -1,20 +1,12 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../components/AppShell';
-import { ButtonWithIcon } from '@/components/ui/button-witn-icon';
+import LinkButton from '@/components/ui/link-button';
 import { PaymentCalendarCard } from '../components/PaymentCalendarCard';
 import { SpendingInsights } from '../components/SpendingInsights';
 import { GlassSegments } from '../components/GlassSegments';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
 import { findGuideForSubscriptionName } from '../data/guides';
-import {
-  dismissPriceRiseAlert,
-  getLegacyLocalData,
-  importLegacyLocalData,
-  markTrialKept,
-  saveUsageCheckIn,
-  toggleSubscriptionCancelled,
-} from '../lib/dataService';
 import {
   dismissLocalPriceRiseAlert,
   markLocalTrialKept,
@@ -57,9 +49,21 @@ interface DashboardPageProps {
 }
 
 const BTN_PRIMARY =
-  'liquid-glass-cta inline-flex items-center justify-center rounded-[12px] px-5 py-2.5 text-[14px] font-medium text-white cursor-pointer disabled:opacity-60';
+  'liquid-glass-cta min-h-[44px] inline-flex items-center justify-center rounded-[12px] px-5 py-2.5 text-[14px] font-medium text-white cursor-pointer disabled:opacity-60';
 const BTN_SUBTLE =
-  'liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer disabled:opacity-60';
+  'liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer disabled:opacity-60';
+
+const EMPTY_STATE_APPS = [
+  'Netflix',
+  'Amazon Prime',
+  'JioHotstar',
+  'YouTube Premium',
+  'Spotify',
+  'SonyLIV',
+  'ZEE5',
+  'ChatGPT',
+  'Other',
+];
 
 interface SubscriptionRowProps {
   sub: Subscription;
@@ -88,7 +92,7 @@ const SubscriptionRow = memo(function SubscriptionRow({
   const priceRise = getPriceRiseInfo(sub);
   const checkedThisMonth = sub.lastUsedCheckMonth === currentMonthKey;
   const matchedGuide = findGuideForSubscriptionName(sub.name);
-  const guideHref = matchedGuide ? `#/guides/${matchedGuide.slug}` : '#/guides';
+  const guideHref = matchedGuide ? `/guides/${matchedGuide.slug}` : '/guides';
   const rail = getPaymentRail(sub);
   const railBadge = formatPaymentRailBadge(sub);
   const railRevokePath = PAYMENT_RAIL_META[rail].revokePath;
@@ -99,21 +103,21 @@ const SubscriptionRow = memo(function SubscriptionRow({
   return (
     <li className="py-4 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <a href={`#/sub/${sub.id}`} className="min-w-0 flex-1 group">
+        <a href={`/sub/${sub.id}`} className="min-w-0 flex-1 group">
           <span className="flex flex-wrap items-center gap-2 font-semibold text-[16px] text-black group-hover:underline underline-offset-4 transition-colors">
             <span className="truncate">{sub.name}</span>
             {sub.trial && !cancelled && (
-              <span className="text-[10px] uppercase tracking-[0.04em] font-semibold accent-yellow-soft px-1.5 py-0.5 rounded-[5px]">
+              <span className="text-[12px] uppercase tracking-[0.04em] font-semibold accent-yellow-soft px-1.5 py-0.5 rounded-[5px]">
                 Trial{trialInfo ? ` · ${trialInfo.countdownLabel}` : ''}
               </span>
             )}
             {isDuplicate && (
-              <span className="text-[10px] uppercase tracking-[0.04em] font-semibold bg-black text-white px-1.5 py-0.5 rounded-[5px]">
+              <span className="text-[12px] uppercase tracking-[0.04em] font-semibold bg-black text-white px-1.5 py-0.5 rounded-[5px]">
                 Duplicate
               </span>
             )}
             {priceRise && (
-              <span className="text-[10px] uppercase tracking-[0.04em] font-semibold border border-black/25 bg-white px-1.5 py-0.5 rounded-[5px] text-black">
+              <span className="text-[12px] uppercase tracking-[0.04em] font-semibold border border-black/25 bg-white px-1.5 py-0.5 rounded-[5px] text-black">
                 +<span className="font-mono">{formatMoney(priceRise.extraPerYear, currency)}</span>/yr
               </span>
             )}
@@ -125,7 +129,7 @@ const SubscriptionRow = memo(function SubscriptionRow({
           >
             {trialInfo ? trialInfo.warningText : status.text}
           </span>
-          <span className="block text-[11.5px] text-black/65 mt-0.5">
+          <span className="block text-[12px] text-black/65 mt-0.5">
             {railBadge} · {railRevokePath}
           </span>
         </a>
@@ -135,16 +139,16 @@ const SubscriptionRow = memo(function SubscriptionRow({
             <span className="block font-mono font-semibold text-[16px] tabular-nums text-black">
               {formatMoney(sub.amount, currency)}
             </span>
-            <span className="block text-[11px] uppercase tracking-[0.04em] text-black/70">
+            <span className="block text-[12px] uppercase tracking-[0.04em] text-black/70">
               {cycleText}
             </span>
-            <span className="block font-mono text-[10.5px] text-black/60 tabular-nums">
+            <span className="block font-mono text-[12px] text-black/60 tabular-nums">
               {formatMoney(monthlyAmt, currency)}/mo · {formatMoney(annualAmt, currency)}/yr
             </span>
           </span>
 
           <a href={guideHref} className={BTN_SUBTLE}>
-            Guide
+            How to cancel
           </a>
 
           <button
@@ -153,7 +157,7 @@ const SubscriptionRow = memo(function SubscriptionRow({
             className={BTN_SUBTLE}
             onClick={() => onToggleCancel(sub.id, cancelled, sub.amount)}
           >
-            {cancelled ? 'Restore' : 'I cancelled'}
+            {cancelled ? 'Undo cancel' : 'I cancelled it'}
           </button>
 
           {isExpiredTrial(sub) && (
@@ -178,7 +182,7 @@ const SubscriptionRow = memo(function SubscriptionRow({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onUsageCheckIn(sub.id, 'yes')}
-                className="liquid-glass-btn-subtle px-3 py-1 rounded-full text-[12px] text-black font-medium cursor-pointer disabled:opacity-50"
+                className="liquid-glass-btn-subtle min-h-[36px] px-3.5 py-1 rounded-full text-[12px] text-black font-medium cursor-pointer disabled:opacity-50"
               >
                 Yes
               </button>
@@ -186,7 +190,7 @@ const SubscriptionRow = memo(function SubscriptionRow({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onUsageCheckIn(sub.id, 'no')}
-                className="liquid-glass-btn-subtle px-3 py-1 rounded-full text-[12px] text-black font-medium cursor-pointer disabled:opacity-50"
+                className="liquid-glass-btn-subtle min-h-[36px] px-3.5 py-1 rounded-full text-[12px] text-black font-medium cursor-pointer disabled:opacity-50"
               >
                 No
               </button>
@@ -194,7 +198,7 @@ const SubscriptionRow = memo(function SubscriptionRow({
           ) : sub.lastUsedAnswer === 'no' ? (
             <>
               <span>Marked not using this month.</span>
-              <a href={`#/sub/${sub.id}`} className="underline underline-offset-2 font-semibold">
+              <a href={`/sub/${sub.id}`} className="underline underline-offset-2 font-semibold">
                 Review &amp; cancel
               </a>
             </>
@@ -215,10 +219,24 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
   const [statusMsg, setStatusMsg] = useState('');
   const [legacyCount, setLegacyCount] = useState(0);
   const [showSavingsCard, setShowSavingsCard] = useState(false);
+  const [lastCancelled, setLastCancelled] = useState<{
+    id: string;
+    name: string;
+    amount: number;
+  } | null>(null);
 
   useEffect(() => {
-    const legacy = getLegacyLocalData();
-    setLegacyCount(Array.isArray(legacy?.subs) ? legacy.subs.length : 0);
+    try {
+      const raw = localStorage.getItem('byefee-v1');
+      if (!raw) {
+        setLegacyCount(0);
+        return;
+      }
+      const parsed = JSON.parse(raw) as { subs?: unknown[] };
+      setLegacyCount(Array.isArray(parsed?.subs) ? parsed.subs.length : 0);
+    } catch {
+      setLegacyCount(0);
+    }
   }, []);
 
   const activeSubscriptions = subscriptions;
@@ -313,12 +331,21 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
 
   const handleToggleCancel = useCallback(
     async (subId: string, currentlyCancelled: boolean, amount: number) => {
+      const targetName =
+        activeSubscriptions.find((s) => s.id === subId)?.name ?? 'subscription';
       if (isLocalMode || !user) {
         try {
           toggleLocalSubscriptionCancelled(subId, !currentlyCancelled, amount);
           await refreshUserData();
-          setStatusMsg(currentlyCancelled ? 'Subscription restored.' : 'Marked as cancelled.');
+          if (!currentlyCancelled) {
+            setLastCancelled({ id: subId, name: targetName, amount });
+            setStatusMsg('');
+          } else {
+            setLastCancelled((prev) => (prev?.id === subId ? null : prev));
+            setStatusMsg(`${targetName} is back on your list.`);
+          }
         } catch (err) {
+          setLastCancelled(null);
           setStatusMsg(err instanceof Error ? err.message : 'Could not update subscription status.');
         }
         return;
@@ -327,16 +354,24 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
       setBusyId(subId);
       setStatusMsg('');
       try {
+        const { toggleSubscriptionCancelled } = await import('../lib/dataService');
         await toggleSubscriptionCancelled(user.uid, subId, !currentlyCancelled, amount);
         await refreshUserData();
+        if (!currentlyCancelled) {
+          setLastCancelled({ id: subId, name: targetName, amount });
+        } else {
+          setLastCancelled((prev) => (prev?.id === subId ? null : prev));
+          setStatusMsg(`${targetName} is back on your list.`);
+        }
       } catch (err) {
         console.error(err);
+        setLastCancelled(null);
         setStatusMsg('Could not update subscription status.');
       } finally {
         setBusyId(null);
       }
     },
-    [isLocalMode, user, refreshUserData]
+    [activeSubscriptions, isLocalMode, user, refreshUserData]
   );
 
   const handleKeepTrial = useCallback(
@@ -355,6 +390,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
       setBusyId(subId);
       setStatusMsg('');
       try {
+        const { markTrialKept } = await import('../lib/dataService');
         await markTrialKept(user.uid, subId, amount);
         await refreshUserData();
       } catch (err) {
@@ -387,6 +423,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
       setBusyId(subId);
       setStatusMsg('');
       try {
+        const { saveUsageCheckIn } = await import('../lib/dataService');
         await saveUsageCheckIn(user.uid, subId, currentMonthKey, answer);
         await refreshUserData();
         setStatusMsg(
@@ -415,6 +452,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
       setBusyId(subId);
       setStatusMsg('');
       try {
+        const { dismissPriceRiseAlert } = await import('../lib/dataService');
         await dismissPriceRiseAlert(user.uid, subId);
         await refreshUserData();
       } catch (err) {
@@ -432,6 +470,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
     setImporting(true);
     setStatusMsg('');
     try {
+      const { importLegacyLocalData } = await import('../lib/dataService');
       const count = await importLegacyLocalData(user.uid);
       await refreshUserData();
       setLegacyCount(0);
@@ -450,13 +489,13 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
     const diff = daysUntil(cDate);
     const countdown =
       diff < 0
-        ? 'Due today or overdue'
+        ? 'Payment due today'
         : diff === 0
           ? 'Cancel today'
           : diff === 1
             ? '1 day left'
             : `${diff} days left`;
-    return { cDate, countdown, urgent: diff <= 3, trial: getTrialCountdown(nextCancelSub) };
+    return { cDate, diff, countdown, urgent: diff <= 3, trial: getTrialCountdown(nextCancelSub) };
   }, [nextCancelSub]);
 
   const greetingName = (profile?.displayName || user?.displayName || '').split(' ')[0];
@@ -477,7 +516,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
               Without signing in, your list stays only on this device. Clearing browser data will delete it.
             </p>
           </div>
-          <a href="#/profile" className={BTN_SUBTLE}>
+          <a href="/profile" className={BTN_SUBTLE}>
             Settings &amp; sign in
           </a>
         </div>
@@ -488,7 +527,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
       {!isLocalMode && legacyCount > 0 && user?.emailVerified && (
         <div className="liquid-glass-card rounded-[20px] p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
           <p className="text-[14px] text-black">
-            Found <strong className="text-black">{legacyCount}</strong> older item{legacyCount === 1 ? '' : 's'} saved on this device. Import them into your synced ByeFee account?
+            Found <strong className="text-black">{legacyCount}</strong> older item{legacyCount === 1 ? '' : 's'} saved on this device. Move them into your ByeFee account?
           </p>
           <button
             type="button"
@@ -496,9 +535,73 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
             onClick={handleImportLegacy}
             className={BTN_PRIMARY}
           >
-            {importing ? 'Importing…' : 'Import to cloud'}
+            {importing ? 'Moving…' : 'Move to my account'}
           </button>
         </div>
+      )}
+
+      {/* 1. Add button + filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <LinkButton
+          btnText="Add subscription"
+          mobileText="Add subscription"
+          textColor="currentColor"
+          hoverColor="currentColor"
+          clickedColor="currentColor"
+          compact={false}
+          disableNavigation
+          liquidGlass
+          onClick={() => onAdd('')}
+          iconClassName="size-4 max-[1025px]:size-4 max-md:size-4"
+          className="inline-flex items-center justify-center rounded-full px-6 h-12 text-[14px] sm:text-[15px] max-[1025px]:text-[14px] max-md:text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+        />
+
+        {activeSubscriptions.length > 0 && (
+          <GlassSegments
+            variant="ink"
+            sounds
+            ariaLabel="Filter subscriptions"
+            items={filterTabs}
+            activeIndex={activeFilterIdx}
+            onSelect={(_, item) => setFilter(item.key as FilterTab)}
+          />
+        )}
+      </div>
+
+      {lastCancelled && (
+        <div
+          role="status"
+          className="liquid-glass-card rounded-[16px] px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <p className="text-[14px] font-medium text-black">
+            Marked <strong>{lastCancelled.name}</strong> as cancelled.
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busyId === lastCancelled.id}
+              onClick={() =>
+                void handleToggleCancel(lastCancelled.id, true, lastCancelled.amount)
+              }
+              className={BTN_SUBTLE}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastCancelled(null)}
+              className="min-h-[44px] px-2 text-[13px] text-black/75 underline underline-offset-4 cursor-pointer hover:text-black"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {statusMsg && (
+        <p role="status" className="text-[13px] font-medium text-black mb-4">
+          {statusMsg}
+        </p>
       )}
 
       {/* Ended trials requiring confirmation */}
@@ -512,7 +615,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
               Trial ended: did you keep it? ({endedTrials.length})
             </h2>
             <p className="text-[12px] text-black mt-0.5">
-              These free trials are past their end date and are excluded from upcoming alerts until you choose.
+              These free trials are past their end date and are paused from alerts until you choose.
             </p>
           </div>
           <ul className="divide-y divide-black/15">
@@ -525,7 +628,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
                 >
                   <div className="min-w-0 flex-1">
                     <a
-                      href={`#/sub/${sub.id}`}
+                      href={`/sub/${sub.id}`}
                       className="font-semibold text-[15px] text-black hover:underline underline-offset-4"
                     >
                       {sub.name}
@@ -550,7 +653,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
                       className={BTN_SUBTLE}
                       onClick={() => void handleToggleCancel(sub.id, false, sub.amount)}
                     >
-                      I cancelled
+                      I cancelled it
                     </button>
                   </div>
                 </li>
@@ -560,295 +663,8 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
         </section>
       )}
 
-      {/* Next cancel-by date spotlight */}
-      {!effectiveError && nextCancelSub && nextCancelInfo && (
-        <div className="liquid-glass-card rounded-[20px] p-5 sm:p-7 mb-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black mb-1">
-              Next cancel-by date{nextCancelSub.trial ? ' · Free trial' : ''}
-            </p>
-            <p className="font-display font-bold text-[22px] sm:text-[26px] leading-[1.15] text-black truncate">
-              {nextCancelSub.name}{' '}
-              <span className="font-mono font-semibold text-[18px] sm:text-[20px] tabular-nums">
-                · {formatMoney(nextCancelSub.amount, currency)}
-              </span>
-            </p>
-            <p className="text-[13px] text-black mt-1">
-              <strong>{nextCancelInfo.countdown}</strong> · Cancel by{' '}
-              <span className="font-mono">{formatDisplayDate(nextCancelInfo.cDate)}</span>
-            </p>
-            {nextCancelInfo.trial && (
-              <p className="text-[13px] font-medium text-black mt-1">
-                {nextCancelInfo.trial.warningText}
-              </p>
-            )}
-          </div>
-          <a href={`#/sub/${nextCancelSub.id}`} className={BTN_PRIMARY}>
-            View exit steps
-          </a>
-        </div>
-      )}
-
-      {!effectiveError && !effectiveLoading && !nextCancelSub && (
-        <div className="liquid-glass-card rounded-[20px] p-5 mb-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[14px] text-black">
-            <strong>Next cancel-by date:</strong> No upcoming subscriptions or trials yet.
-          </p>
-          <button type="button" onClick={() => onAdd('')} className={BTN_SUBTLE}>
-            Add first plan
-          </button>
-        </div>
-      )}
-
-      {/* Totals & savings jar */}
-      <div className="grid sm:grid-cols-3 gap-4 mb-5">
-        {[
-          ['Per month (average)', totals.month],
-          ['Per year', totals.year],
-          ['Savings jar (per year)', totals.saved],
-        ].map(([label, value]) => (
-          <div key={String(label)} className="liquid-glass-card rounded-[20px] p-5 sm:p-7 flex flex-col justify-between gap-3">
-            <div>
-              <p className="text-[12px] uppercase tracking-[0.05em] text-black">{label}</p>
-              <p className="font-mono font-bold text-[26px] sm:text-[30px] tracking-[-0.02em] text-black tabular-nums mt-1.5">
-                {effectiveError ? '—' : formatMoney(Number(value), currency)}
-              </p>
-            </div>
-            {label === 'Savings jar (per year)' && !effectiveError && (
-              <button
-                type="button"
-                onClick={() => setShowSavingsCard(true)}
-                className="text-[12.5px] font-medium text-black underline underline-offset-4 text-left cursor-pointer hover:opacity-70"
-              >
-                Share savings card
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Monthly budget progress */}
-      {!effectiveError && !effectiveLoading && (
-        monthlyBudget > 0 ? (() => {
-          const budgetRatio = (totals.month / monthlyBudget) * 100;
-          const clampedWidth = Math.min(100, Math.max(0, budgetRatio));
-          const isOverBudget = budgetRatio > 100;
-          const isNearBudget = budgetRatio > 80 && !isOverBudget;
-          const diffAmount = Math.abs(totals.month - monthlyBudget);
-
-          return (
-            <section
-              aria-label="Monthly budget progress"
-              className="liquid-glass-card rounded-[20px] p-5 sm:p-6 mb-5"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display font-bold text-[18px] text-black">
-                    Monthly budget
-                  </h2>
-                  {isOverBudget && (
-                    <span className="text-[10px] uppercase tracking-[0.05em] font-semibold bg-black text-white px-2 py-0.5 rounded-[5px]">
-                      Over 100%
-                    </span>
-                  )}
-                  {isNearBudget && (
-                    <span className="text-[10px] uppercase tracking-[0.05em] font-semibold border border-black/25 text-black px-2 py-0.5 rounded-[5px]">
-                      Above 80%
-                    </span>
-                  )}
-                </div>
-                <p className="text-[13px] sm:text-[14px] text-black tabular-nums">
-                  <span className="font-mono font-semibold">{formatMoney(totals.month, currency)}</span>
-                  {' / '}
-                  <span className="font-mono font-semibold">{formatMoney(monthlyBudget, currency)}</span>{' '}
-                  <span className="font-normal">({Math.round(budgetRatio)}%)</span>
-                </p>
-              </div>
-
-              <div
-                role="progressbar"
-                aria-valuenow={Math.round(budgetRatio)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="Monthly spend compared to budget"
-                className="w-full h-3 rounded-full bg-black/10 overflow-hidden"
-              >
-                <div
-                  className={`bar-grow-x h-full rounded-full transition-[width] duration-300 ${
-                    isOverBudget ? 'bg-black' : isNearBudget ? 'bg-black/85' : 'bg-black/70'
-                  }`}
-                  style={{ width: `${clampedWidth}%` }}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-[13px] text-black">
-                <p className={isOverBudget || isNearBudget ? 'font-semibold' : ''}>
-                  {isOverBudget
-                    ? `Warning: You are over your monthly budget by ${formatMoney(diffAmount, currency)}.`
-                    : isNearBudget
-                      ? `Warning: You have used over 80% of your budget (${formatMoney(diffAmount, currency)} remaining).`
-                      : `${formatMoney(diffAmount, currency)} left in your monthly budget.`}
-                </p>
-                <a
-                  href="#/profile"
-                  className="text-[12.5px] font-medium underline underline-offset-4 hover:opacity-70"
-                >
-                  Adjust budget
-                </a>
-              </div>
-            </section>
-          );
-        })() : (
-          <div className="liquid-glass-card rounded-[20px] px-5 py-4 mb-5 flex flex-wrap items-center justify-between gap-2 text-[14px] text-black">
-            <span>Set a monthly budget to track your average subscription spend.</span>
-            <a href="#/profile" className="font-medium underline underline-offset-4 hover:opacity-70">
-              Set budget in Profile
-            </a>
-          </div>
-        )
-      )}
-
-      {/* In-app alerts for the next 7 days */}
-      {!effectiveError &&
-        !effectiveLoading &&
-        hasActiveUpcoming && (
-        <section
-          aria-label="Due in the next 7 days"
-          className="liquid-glass-card rounded-[20px] p-5 sm:p-6 mb-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-            <div>
-              <h2 className="font-display font-bold text-[19px] text-black">
-                Due in the next 7 days
-                {dueSoonItems.length > 0 ? ` (${dueSoonItems.length})` : ''}
-              </h2>
-              <p className="text-[11px] text-black mt-0.5">
-                Add these dates to your phone calendar to get reminder alerts.
-              </p>
-            </div>
-            <a href="#/reminders" className={BTN_SUBTLE}>
-              Get calendar alerts
-            </a>
-          </div>
-
-          {dueSoonItems.length === 0 ? (
-            <p className="text-[14px] text-black pt-1">
-              Nothing due in the next 7 days.
-            </p>
-          ) : (
-            <ul className="divide-y divide-black/15 mt-2">
-              {dueSoonItems.map(({ sub, payDate, cDate, daysToCancel, daysToPay }) => {
-                const timingLabel =
-                  daysToPay < 0
-                    ? 'Overdue / check account'
-                    : daysToPay === 0
-                      ? 'Charges today'
-                      : daysToCancel <= 0
-                        ? `Cancel today · charges ${formatDisplayDate(payDate)}`
-                        : daysToCancel === 1
-                          ? `Cancel in 1 day (${formatDisplayDate(cDate)})`
-                          : `Cancel in ${daysToCancel} days (${formatDisplayDate(cDate)})`;
-                return (
-                  <li key={sub.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <a
-                        href={`#/sub/${sub.id}`}
-                        className="font-semibold text-[15px] text-black hover:underline underline-offset-4"
-                      >
-                        {sub.name}
-                      </a>
-                      {sub.trial && (
-                        <span className="ml-2 text-[10px] uppercase tracking-[0.04em] font-semibold accent-yellow-soft px-1.5 py-0.5 rounded-[5px]">
-                          Trial
-                        </span>
-                      )}
-                      <p className="text-[12px] text-black mt-0.5">
-                        {timingLabel}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono font-semibold text-[14px] tabular-nums text-black">
-                        {formatMoney(sub.amount, currency)}
-                      </span>
-                      <a href={`#/sub/${sub.id}`} className={BTN_SUBTLE}>
-                        Review
-                      </a>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {/* Price rise alerts */}
-      {priceRiseItems.length > 0 && (
-        <div className="space-y-3 mb-5">
-          {priceRiseItems.map(({ sub, info }) => (
-            <div
-              key={sub.id}
-              role="alert"
-              className="liquid-glass-card rounded-[20px] p-4 flex flex-wrap items-center justify-between gap-3"
-            >
-              <p className="text-[14px] text-black">
-                <strong>Price rise alert ({sub.name}):</strong>{' '}
-                {formatMoney(info.previousAmount, currency)} → {formatMoney(info.currentAmount, currency)}{' '}
-                (extra <strong>{formatMoney(info.extraPerYear, currency)}/year</strong>).
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <a href={`#/sub/${sub.id}`} className={BTN_SUBTLE}>
-                  Review
-                </a>
-                <button
-                  type="button"
-                  disabled={busyId === sub.id}
-                  onClick={() => void handleDismissPriceRise(sub.id)}
-                  className={BTN_SUBTLE}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Duplicate plan warning */}
-      {duplicateIds.size > 0 && (
-        <div
-          role="alert"
-          className="liquid-glass-card rounded-[20px] p-4 mb-5 text-[14px] text-black"
-        >
-          <strong>Duplicate plan warning:</strong> {duplicateIds.size} active entries share the same plan name. Review the entries marked <strong>Duplicate</strong> below so you don’t pay twice.
-        </div>
-      )}
-
-      {statusMsg && (
-        <p role="status" className="text-[13px] font-medium text-black mb-4">
-          {statusMsg}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <GlassSegments
-          variant="ink"
-          sounds
-          ariaLabel="Filter subscriptions"
-          items={filterTabs}
-          activeIndex={activeFilterIdx}
-          onSelect={(_, item) => setFilter(item.key as FilterTab)}
-        />
-
-        <ButtonWithIcon
-          label="Add subscription"
-          onClick={() => onAdd('')}
-          size="md"
-          icon="plus"
-        />
-      </div>
-
-      <div className="liquid-glass-card rounded-[20px] p-4 sm:p-8">
+      {/* 2. List (soonest first) */}
+      <div className="liquid-glass-card rounded-[20px] p-4 sm:p-8 mb-5">
         {effectiveLoading && activeSubscriptions.length === 0 ? (
           <p className="text-[15px] text-black py-6 text-center">Loading your list…</p>
         ) : effectiveError ? (
@@ -864,46 +680,26 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
             </button>
           </div>
         ) : activeSubscriptions.length === 0 ? (
-          <div className="py-10 px-2 text-center space-y-6">
-            <div className="space-y-2 max-w-md mx-auto">
-              <h2 className="font-display font-bold text-[24px] text-black">
-                Start tracking your recurring payments
+          <div className="py-8 px-2 text-center space-y-5">
+            <div className="space-y-1.5 max-w-md mx-auto">
+              <h2 className="font-display font-bold text-[22px] sm:text-[24px] text-black">
+                Nothing here yet. Tap an app you pay for.
               </h2>
               <p className="text-[14px] text-black/70 leading-[1.55]">
-                No login needed. Everything saves automatically in your browser with simple step-by-step cancel help and renewal reminders.
+                No sign-in needed. Your list saves right on this device.
               </p>
             </div>
-            <div>
-              <ButtonWithIcon
-                label="Add first subscription"
-                onClick={() => onAdd('')}
-                size="md"
-                icon="plus"
-              />
-            </div>
-            <div className="pt-2 space-y-2.5 max-w-2xl mx-auto">
-              <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/60">
-                Quick add popular apps
-              </p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {INDIAN_QUICK_ADD_APPS.map((app) => (
-                  <button
-                    key={app.name}
-                    type="button"
-                    onClick={() => onAdd(app.name)}
-                    className="rounded-[10px] border border-black/18 bg-white hover:border-black px-3 py-1.5 text-[12.5px] font-medium text-black cursor-pointer transition-colors"
-                  >
-                    + {app.name}
-                  </button>
-                ))}
+            <div className="grid grid-cols-3 gap-2 max-w-md mx-auto">
+              {EMPTY_STATE_APPS.map((appName) => (
                 <button
+                  key={appName}
                   type="button"
-                  onClick={() => onAdd('')}
-                  className="rounded-[10px] border border-dashed border-black/35 hover:border-black px-3 py-1.5 text-[12.5px] font-medium text-black/75 hover:text-black cursor-pointer transition-colors"
+                  onClick={() => onAdd(appName === 'Other' ? '' : appName)}
+                  className="min-h-[44px] rounded-[12px] border border-black/20 bg-white hover:border-black px-2.5 py-2 text-[13px] font-medium text-black cursor-pointer transition-colors"
                 >
-                  + Custom
+                  {appName}
                 </button>
-              </div>
+              ))}
             </div>
           </div>
         ) : filteredSubs.length === 0 ? (
@@ -929,6 +725,274 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
         )}
       </div>
 
+      {/* 3. Next payment */}
+      {!effectiveError && nextCancelSub && nextCancelInfo && (
+        <div className="liquid-glass-card rounded-[20px] p-5 sm:p-7 mb-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black mb-1">
+              Next payment{nextCancelSub.trial ? ' · Free trial' : ''}
+            </p>
+            <p className="font-display font-bold text-[22px] sm:text-[26px] leading-[1.15] text-black truncate">
+              {nextCancelSub.name}{' '}
+              <span className="font-mono font-semibold text-[18px] sm:text-[20px] tabular-nums">
+                · {formatMoney(nextCancelSub.amount, currency)}
+              </span>
+            </p>
+            <p className="text-[13px] text-black mt-1">
+              {nextCancelInfo.diff < 0 ? (
+                <strong>Payment due today</strong>
+              ) : (
+                <>
+                  <strong>{nextCancelInfo.countdown}</strong> · Cancel by{' '}
+                  <span className="font-mono">{formatDisplayDate(nextCancelInfo.cDate)}</span>
+                </>
+              )}
+            </p>
+            {nextCancelInfo.trial && (
+              <p className="text-[13px] font-medium text-black mt-1">
+                {nextCancelInfo.trial.warningText}
+              </p>
+            )}
+          </div>
+          <a href={`/sub/${nextCancelSub.id}`} className={BTN_PRIMARY}>
+            How to cancel
+          </a>
+        </div>
+      )}
+
+      {/* 4. Monthly total */}
+      <div className="grid sm:grid-cols-2 gap-4 mb-5">
+        <div className="liquid-glass-card rounded-[20px] p-5 sm:p-7">
+          <p className="text-[12px] uppercase tracking-[0.05em] text-black">Monthly total</p>
+          <p className="font-mono font-bold text-[26px] sm:text-[30px] tracking-[-0.02em] text-black tabular-nums mt-1.5">
+            {effectiveError ? '—' : formatMoney(totals.month, currency)}
+          </p>
+        </div>
+        <div className="liquid-glass-card rounded-[20px] p-5 sm:p-7">
+          <p className="text-[12px] uppercase tracking-[0.05em] text-black">Yearly total</p>
+          <p className="font-mono font-bold text-[26px] sm:text-[30px] tracking-[-0.02em] text-black tabular-nums mt-1.5">
+            {effectiveError ? '—' : formatMoney(totals.year, currency)}
+          </p>
+        </div>
+      </div>
+
+      {/* 5. Monthly budget */}
+      {!effectiveError && !effectiveLoading && (
+        monthlyBudget > 0 ? (() => {
+          const budgetRatio = (totals.month / monthlyBudget) * 100;
+          const clampedWidth = Math.min(100, Math.max(0, budgetRatio));
+          const isOverBudget = budgetRatio > 100;
+          const isNearBudget = budgetRatio > 80 && !isOverBudget;
+          const diffAmount = Math.abs(totals.month - monthlyBudget);
+
+          return (
+            <section
+              aria-label="Monthly budget progress"
+              className="liquid-glass-card rounded-[20px] p-5 sm:p-6 mb-5"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display font-bold text-[18px] text-black">
+                    Monthly budget
+                  </h2>
+                  {isOverBudget && (
+                    <span className="text-[12px] uppercase tracking-[0.05em] font-semibold bg-black text-white px-2 py-0.5 rounded-[5px]">
+                      Over 100%
+                    </span>
+                  )}
+                  {isNearBudget && (
+                    <span className="text-[12px] uppercase tracking-[0.05em] font-semibold border border-black/25 text-black px-2 py-0.5 rounded-[5px]">
+                      Above 80%
+                    </span>
+                  )}
+                </div>
+                <p className="text-[13px] sm:text-[14px] text-black tabular-nums">
+                  <span className="font-mono font-semibold">{formatMoney(totals.month, currency)}</span>
+                  {' / '}
+                  <span className="font-mono font-semibold">{formatMoney(monthlyBudget, currency)}</span>{' '}
+                  <span className="font-normal">({Math.round(budgetRatio)}%)</span>
+                </p>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-valuenow={Math.round(budgetRatio)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Monthly spend compared to budget"
+                className="w-full h-3 rounded-full bg-black/10 overflow-hidden"
+              >
+                <div
+                  className={`h-full rounded-full transition-[width] duration-300 ${
+                    isOverBudget ? 'bg-black' : isNearBudget ? 'bg-black/85' : 'bg-black/70'
+                  }`}
+                  style={{ width: `${clampedWidth}%` }}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-[13px] text-black">
+                <p className={isOverBudget || isNearBudget ? 'font-semibold' : ''}>
+                  {isOverBudget
+                    ? `Warning: You are over your monthly budget by ${formatMoney(diffAmount, currency)}.`
+                    : isNearBudget
+                      ? `Warning: You have used over 80% of your budget (${formatMoney(diffAmount, currency)} remaining).`
+                      : `${formatMoney(diffAmount, currency)} left in your monthly budget.`}
+                </p>
+                <a
+                  href="/profile"
+                  className="text-[12.5px] font-medium underline underline-offset-4 hover:opacity-70"
+                >
+                  Adjust budget
+                </a>
+              </div>
+            </section>
+          );
+        })() : (
+          <div className="liquid-glass-card rounded-[20px] px-5 py-4 mb-5 flex flex-wrap items-center justify-between gap-2 text-[14px] text-black">
+            <span>Set a monthly budget to see how much you spend each month.</span>
+            <a href="/profile" className="font-medium underline underline-offset-4 hover:opacity-70">
+              Set budget in Profile
+            </a>
+          </div>
+        )
+      )}
+
+      {/* 6. Savings */}
+      <div className="liquid-glass-card rounded-[20px] p-5 sm:p-7 mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[12px] uppercase tracking-[0.05em] text-black">Saved by cancelling (per year)</p>
+          <p className="font-mono font-bold text-[26px] sm:text-[30px] tracking-[-0.02em] text-black tabular-nums mt-1.5">
+            {effectiveError ? '—' : formatMoney(totals.saved, currency)}
+          </p>
+        </div>
+        {!effectiveError && (
+          <button
+            type="button"
+            onClick={() => setShowSavingsCard(true)}
+            className={BTN_SUBTLE}
+          >
+            Share savings card
+          </button>
+        )}
+      </div>
+
+      {/* Price rise alerts & duplicate warnings */}
+      {priceRiseItems.length > 0 && (
+        <div className="space-y-3 mb-5">
+          {priceRiseItems.map(({ sub, info }) => (
+            <div
+              key={sub.id}
+              role="alert"
+              className="liquid-glass-card rounded-[20px] p-4 flex flex-wrap items-center justify-between gap-3"
+            >
+              <p className="text-[14px] text-black">
+                <strong>Price rise alert ({sub.name}):</strong>{' '}
+                {formatMoney(info.previousAmount, currency)} → {formatMoney(info.currentAmount, currency)}{' '}
+                (extra <strong>{formatMoney(info.extraPerYear, currency)}/year</strong>).
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <a href={`/sub/${sub.id}`} className={BTN_SUBTLE}>
+                  Review
+                </a>
+                <button
+                  type="button"
+                  disabled={busyId === sub.id}
+                  onClick={() => void handleDismissPriceRise(sub.id)}
+                  className={BTN_SUBTLE}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {duplicateIds.size > 0 && (
+        <div
+          role="alert"
+          className="liquid-glass-card rounded-[20px] p-4 mb-5 text-[14px] text-black"
+        >
+          <strong>Duplicate plan warning:</strong> {duplicateIds.size} active entries share the same app name. Review the ones marked <strong>Duplicate</strong> above so you don’t pay twice.
+        </div>
+      )}
+
+      {/* Due in the next 7 days */}
+      {!effectiveError &&
+        !effectiveLoading &&
+        hasActiveUpcoming && (
+        <section
+          aria-label="Due in the next 7 days"
+          className="liquid-glass-card rounded-[20px] p-5 sm:p-6 mb-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <div>
+              <h2 className="font-display font-bold text-[19px] text-black">
+                Due in the next 7 days
+                {dueSoonItems.length > 0 ? ` (${dueSoonItems.length})` : ''}
+              </h2>
+              <p className="text-[12px] text-black mt-0.5">
+                Save these dates in your calendar to get reminder alerts.
+              </p>
+            </div>
+            <a href="/reminders" className={BTN_SUBTLE}>
+              Get reminders
+            </a>
+          </div>
+
+          {dueSoonItems.length === 0 ? (
+            <p className="text-[14px] text-black pt-1">
+              Nothing due in the next 7 days.
+            </p>
+          ) : (
+            <ul className="divide-y divide-black/15 mt-2">
+              {dueSoonItems.map(({ sub, payDate, cDate, daysToCancel, daysToPay }) => {
+                const timingLabel =
+                  daysToPay <= 0
+                    ? 'Payment due today'
+                    : daysToCancel <= 0
+                      ? `Cancel today · charges ${formatDisplayDate(payDate)}`
+                      : daysToCancel === 1
+                        ? `Cancel in 1 day (${formatDisplayDate(cDate)})`
+                        : `Cancel in ${daysToCancel} days (${formatDisplayDate(cDate)})`;
+                return (
+                  <li key={sub.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <a
+                        href={`/sub/${sub.id}`}
+                        className="font-semibold text-[15px] text-black hover:underline underline-offset-4"
+                      >
+                        {sub.name}
+                      </a>
+                      {sub.trial && (
+                        <span className="ml-2 text-[12px] uppercase tracking-[0.04em] font-semibold accent-yellow-soft px-1.5 py-0.5 rounded-[5px]">
+                          Trial
+                        </span>
+                      )}
+                      <p className="text-[12px] text-black mt-0.5">
+                        {timingLabel}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-semibold text-[14px] tabular-nums text-black">
+                        {formatMoney(sub.amount, currency)}
+                      </span>
+                      <a href={`/sub/${sub.id}`} className={BTN_SUBTLE}>
+                        Review
+                      </a>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* 7. Insights */}
+      {!effectiveError && <SpendingInsights subscriptions={activeSubscriptions} currency={currency} />}
+
+      {/* 8. Calendar */}
       {!effectiveError && (
         <section aria-labelledby="dashboard-calendar-heading" className="mt-6">
           <div className="mb-3">
@@ -939,14 +1003,12 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
               Payment calendar
             </h2>
             <p className="text-[12.5px] text-black/65 mt-0.5">
-              Tap any day to filter renewals and trial end dates.
+              Tap any day to see upcoming payments and trial end dates.
             </p>
           </div>
           <PaymentCalendarCard onAdd={onAdd} />
         </section>
       )}
-
-      {!effectiveError && <SpendingInsights subscriptions={activeSubscriptions} currency={currency} />}
 
       {activeSubscriptions.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-6">
@@ -961,7 +1023,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
             </button>
           ))}
           <button type="button" onClick={() => onAdd('')} className={BTN_SUBTLE}>
-            + Custom
+            + Other
           </button>
         </div>
       )}

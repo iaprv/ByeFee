@@ -4,15 +4,8 @@ import { ModalDialog } from '../components/ModalDialog';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
 import { findGuideForSubscriptionName, MYUPI_NOTE } from '../data/guides';
-import {
-  deleteSubscription,
-  dismissPriceRiseAlert,
-  listSubscriptionEvents,
-  toggleSubscriptionCancelled,
-  toggleSubscriptionPlan,
-  updateSubscriptionDetails,
-  updateSubscriptionPrice,
-} from '../lib/dataService';
+import { goBack, navigateTo } from '../lib/router';
+import { buildGoogleCalendarUrl, REMINDER_HELPER_NOTE } from '../lib/reminderHelpers';
 import {
   deleteLocalSubscription,
   dismissLocalPriceRiseAlert,
@@ -38,6 +31,7 @@ import {
   dateToIso,
   downloadComplaintDraft,
   downloadFollowUpIcs,
+  downloadIcsReminders,
   findDuplicateActivePlans,
   formatCycleLabel,
   formatDisplayDate,
@@ -68,9 +62,9 @@ interface SubscriptionDetailPageProps {
 
 const CARD = 'liquid-glass-card rounded-[20px] p-6 sm:p-8';
 const BTN_SUBTLE =
-  'liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer disabled:opacity-60';
+  'liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer disabled:opacity-60';
 const INPUT_CLASS =
-  'metallic-input mt-1.5 w-full rounded-[12px] px-3.5 py-2.5 text-[14px] font-normal text-black';
+  'metallic-input mt-1.5 w-full min-h-[44px] rounded-[12px] px-3.5 py-2.5 text-[15px] font-normal text-black';
 
 export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const { user, isLocalMode, activeUid, dataLoading, dataError, profile, subscriptions, refreshUserData } = useAuth();
@@ -93,12 +87,18 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const [editCustomMonths, setEditCustomMonths] = useState<number>(1);
   const [editPaymentRail, setEditPaymentRail] = useState<PaymentRail>('UPI AutoPay');
   const [editTrial, setEditTrial] = useState(false);
+  const [editPrice, setEditPrice] = useState('');
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+  const [showCalendarReminderPrompt, setShowCalendarReminderPrompt] = useState(false);
 
   const sub = useMemo(() => subscriptions.find((s) => s.id === id), [subscriptions, id]);
   const currency = profile?.currency ?? 'INR';
   const currencySymbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? '₹';
+
+  useEffect(() => {
+    document.title = sub ? `${sub.name} — ByeFee` : 'Subscription Details — ByeFee';
+  }, [sub]);
 
   useEffect(() => {
     if (!id) return;
@@ -109,7 +109,8 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
     if (isLocalMode || !user) {
       setEvents(listLocalSubscriptionEvents(id));
     } else if (user.emailVerified) {
-      void listSubscriptionEvents(user.uid, id)
+      void import('../lib/dataService')
+        .then(({ listSubscriptionEvents }) => listSubscriptionEvents(user.uid, id))
         .then((list) => {
           if (active) setEvents(list);
         })
@@ -153,7 +154,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
               >
                 Retry
               </button>
-              <a href="#/dashboard" className={BTN_SUBTLE}>
+              <a href="/dashboard" className={BTN_SUBTLE}>
                 Back to dashboard
               </a>
             </div>
@@ -163,7 +164,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
     }
     return (
       <AppShell active="dashboard" title="Not found">
-        <a href="#/dashboard" className={BTN_SUBTLE}>
+        <a href="/dashboard" className={BTN_SUBTLE}>
           Back to dashboard
         </a>
       </AppShell>
@@ -183,7 +184,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const annualAvg = toAnnualAmount(sub.amount, sub.billingCycle, sub.billingIntervalMonths);
   const cycleLabel = formatCycleLabel(sub.billingCycle, sub.billingIntervalMonths);
   const matchedGuide = findGuideForSubscriptionName(sub.name);
-  const guideHref = matchedGuide ? `#/guides/${matchedGuide.slug}` : '#/guides';
+  const guideHref = matchedGuide ? `/guides/${matchedGuide.slug}` : '/guides';
 
   const handleDismissPriceRise = async () => {
     setBusy(true);
@@ -191,6 +192,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       if (isLocalMode || !user) {
         dismissLocalPriceRiseAlert(sub.id);
       } else {
+        const { dismissPriceRiseAlert } = await import('../lib/dataService');
         await dismissPriceRiseAlert(user.uid, sub.id);
       }
       await refreshUserData();
@@ -209,6 +211,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       if (isLocalMode || !user) {
         toggleLocalSubscriptionCancelled(sub.id, nextCancelled, sub.amount);
       } else {
+        const { toggleSubscriptionCancelled } = await import('../lib/dataService');
         await toggleSubscriptionCancelled(user.uid, sub.id, nextCancelled, sub.amount);
       }
       await refreshUserData();
@@ -227,6 +230,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       if (isLocalMode || !user) {
         toggleLocalSubscriptionPlan(sub.id, nextPlan);
       } else {
+        const { toggleSubscriptionPlan } = await import('../lib/dataService');
         await toggleSubscriptionPlan(user.uid, sub.id, nextPlan);
       }
       await refreshUserData();
@@ -243,10 +247,11 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       if (isLocalMode || !user) {
         await deleteLocalSubscription(sub.id);
       } else {
+        const { deleteSubscription } = await import('../lib/dataService');
         await deleteSubscription(user.uid, sub.id);
       }
       await refreshUserData();
-      window.location.hash = '#/dashboard';
+      navigateTo('/dashboard');
     } catch (err) {
       console.error(err);
       setProofStatus('Could not remove subscription.');
@@ -310,10 +315,12 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       if (isLocalMode || !user) {
         updateLocalSubscriptionPrice(sub.id, numeric, sub.amount);
       } else {
+        const { updateSubscriptionPrice } = await import('../lib/dataService');
         await updateSubscriptionPrice(user.uid, sub.id, numeric, sub.amount);
       }
       setNewPrice('');
       await refreshUserData();
+      setShowCalendarReminderPrompt(true);
     } catch (err) {
       console.error(err);
       setProofStatus('Could not update price.');
@@ -333,6 +340,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
     setEditCustomMonths(sub.billingIntervalMonths ?? 1);
     setEditPaymentRail(getPaymentRail(sub));
     setEditTrial(sub.trial);
+    setEditPrice(String(sub.amount));
     setEditError('');
     setEditOpen(true);
   };
@@ -342,7 +350,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
     setEditError('');
 
     if (!isLocalMode && user && !user.emailVerified) {
-      setEditError('Please verify your email address before editing synced subscriptions.');
+      setEditError('Please verify your email address before editing your subscriptions.');
       return;
     }
 
@@ -355,6 +363,14 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       setEditError('Choose a valid next payment or trial end date.');
       return;
     }
+
+    const numericPrice = Number(editPrice);
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0 || numericPrice > 100000) {
+      setEditError('Please enter a valid price between 1 and 100000.');
+      return;
+    }
+    const cleanPrice = Number(numericPrice.toFixed(2));
+    const priceChanged = Math.abs(cleanPrice - sub.amount) >= 0.01;
 
     const nextInterval =
       editUseCustomMonths && editCycle !== 'weekly'
@@ -386,37 +402,57 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       changes.push(editTrial ? 'Marked as free trial' : 'Changed to paid plan');
     }
 
-    if (changes.length === 0) {
+    if (changes.length === 0 && !priceChanged) {
       setEditOpen(false);
       return;
     }
 
     setEditSaving(true);
     try {
-      const updatePayload = {
-        name: cleanName,
-        category: editCategory,
-        nextRenewalDate,
-        billingCycle: editCycle,
-        billingIntervalMonths: nextInterval,
-        paymentRail: editPaymentRail,
-        payVia: paymentRailToPayVia(editPaymentRail),
-        upiApp: editPaymentRail === 'UPI AutoPay' ? sub.upiApp : undefined,
-        mandateRef: editPaymentRail === 'UPI AutoPay' ? sub.mandateRef : undefined,
-        upiCapType: editPaymentRail === 'UPI AutoPay' ? sub.upiCapType : undefined,
-        mandateValidUntil: editPaymentRail === 'UPI AutoPay' ? sub.mandateValidUntil : undefined,
-        payViaChanged: editPaymentRail !== currentRail,
-        trial: editTrial,
-        amount: sub.amount,
-        details: changes.join('; '),
-      };
-      if (isLocalMode || !user) {
-        updateLocalSubscriptionDetails(sub.id, updatePayload);
-      } else {
-        await updateSubscriptionDetails(user.uid, sub.id, updatePayload);
+      if (changes.length > 0) {
+        const updatePayload = {
+          name: cleanName,
+          category: editCategory,
+          nextRenewalDate,
+          billingCycle: editCycle,
+          billingIntervalMonths: nextInterval,
+          paymentRail: editPaymentRail,
+          payVia: paymentRailToPayVia(editPaymentRail),
+          upiApp: editPaymentRail === 'UPI AutoPay' ? sub.upiApp : undefined,
+          mandateRef: editPaymentRail === 'UPI AutoPay' ? sub.mandateRef : undefined,
+          upiCapType: editPaymentRail === 'UPI AutoPay' ? sub.upiCapType : undefined,
+          mandateValidUntil: editPaymentRail === 'UPI AutoPay' ? sub.mandateValidUntil : undefined,
+          payViaChanged: editPaymentRail !== currentRail,
+          trial: editTrial,
+          amount: sub.amount,
+          details: changes.join('; '),
+        };
+        if (isLocalMode || !user) {
+          updateLocalSubscriptionDetails(sub.id, updatePayload);
+        } else {
+          const { updateSubscriptionDetails } = await import('../lib/dataService');
+          await updateSubscriptionDetails(user.uid, sub.id, updatePayload);
+        }
       }
+      if (priceChanged) {
+        if (isLocalMode || !user) {
+          updateLocalSubscriptionPrice(sub.id, cleanPrice, sub.amount);
+        } else {
+          const { updateSubscriptionPrice } = await import('../lib/dataService');
+          await updateSubscriptionPrice(user.uid, sub.id, cleanPrice, sub.amount);
+        }
+      }
+      const needsReminderUpdate =
+        priceChanged ||
+        nextRenewalDate !== sub.nextRenewalDate ||
+        editCycle !== sub.billingCycle ||
+        nextInterval !== sub.billingIntervalMonths ||
+        editTrial !== sub.trial;
       await refreshUserData();
       setEditOpen(false);
+      if (needsReminderUpdate) {
+        setShowCalendarReminderPrompt(true);
+      }
     } catch (err) {
       console.error('Failed to update subscription', err);
       setEditError('Could not save your changes right now. Please try again.');
@@ -434,19 +470,56 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       <div className="mb-4">
         <button
           type="button"
-          onClick={() => {
-            if (window.history.length > 1) {
-              window.history.back();
-            } else {
-              window.location.hash = '#/dashboard';
-            }
-          }}
+          onClick={() => goBack('/dashboard')}
           className={BTN_SUBTLE}
         >
           ← Back
         </button>
       </div>
       {!isLocalMode && <VerifyEmailBanner />}
+
+      {showCalendarReminderPrompt && !cancelled && (
+        <div
+          role="status"
+          className="liquid-glass-card rounded-[20px] p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-[15px] font-semibold text-black">
+              Update your calendar reminder too
+            </p>
+            <p className="text-[13px] text-black/75">
+              {REMINDER_HELPER_NOTE}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={buildGoogleCalendarUrl(sub, currency)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="liquid-glass-cta min-h-[44px] inline-flex items-center justify-center rounded-[12px] px-4 py-2 text-[13.5px] font-medium text-white cursor-pointer"
+            >
+              Google Calendar
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                downloadIcsReminders([sub], [3, 1], false, currency);
+                setProofStatus(`Calendar file downloaded. ${REMINDER_HELPER_NOTE}`);
+              }}
+              className={BTN_SUBTLE}
+            >
+              Phone calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCalendarReminderPrompt(false)}
+              className={BTN_SUBTLE}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {trialInfo && (
         <div
@@ -491,14 +564,14 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
       <div className="liquid-glass-card rounded-[20px] p-5 sm:p-6 mb-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="sm:col-span-2 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-[7px] border border-black/25 bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-black">
+            <span className="inline-flex items-center rounded-[7px] border border-black/25 bg-black/[0.04] px-2.5 py-0.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-black">
               {railBadge}
             </span>
           </div>
           <p className="text-[13px] font-medium text-black">How to cancel: {railMeta.revokePath}</p>
         </div>
         <div className="rounded-[12px] border border-black/15 bg-black/[0.03] px-4 py-3">
-          <span className="block text-[10px] uppercase tracking-[0.05em] text-black/60">
+          <span className="block text-[12px] uppercase tracking-[0.05em] text-black/60">
             Monthly cost
           </span>
           <span className="font-mono font-bold text-[19px] text-black tabular-nums">
@@ -506,7 +579,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
           </span>
         </div>
         <div className="rounded-[12px] border border-black/15 bg-black/[0.03] px-4 py-3">
-          <span className="block text-[10px] uppercase tracking-[0.05em] text-black/60">
+          <span className="block text-[12px] uppercase tracking-[0.05em] text-black/60">
             Yearly cost
           </span>
           <span className="font-mono font-bold text-[19px] text-black tabular-nums">
@@ -584,7 +657,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
               {sub.trial ? 'Trial exit plan' : 'How to cancel'}
             </h2>
             {matchedGuide && (
-              <span className="text-[10px] uppercase tracking-[0.04em] border border-black/25 px-2 py-0.5 rounded-full text-black">
+              <span className="text-[12px] uppercase tracking-[0.04em] border border-black/25 px-2 py-0.5 rounded-full text-black">
                 {matchedGuide.verified ? 'Verified' : 'Not yet verified'}
               </span>
             )}
@@ -645,7 +718,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
             <div className="mt-4 rounded-[14px] border border-black/20 bg-white p-4 space-y-3">
               <div className="min-w-0">
                 <p className="font-semibold text-[14px] text-black break-all">{localProof.name}</p>
-                <p className="text-[11px] text-black mt-0.5">
+                <p className="text-[12px] text-black mt-0.5">
                   Stored on this device only
                   {localProof.size ? ` · ${formatFileSize(localProof.size)}` : ''}
                   {localProof.savedOn ? (
@@ -731,7 +804,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
 
               <div className="grid lg:grid-cols-2 gap-6">
                 <div className="space-y-3">
-                  <p className="text-[11px] uppercase tracking-[0.05em] font-semibold text-black">
+                  <p className="text-[12px] uppercase tracking-[0.05em] font-semibold text-black">
                     Draft message preview
                   </p>
                   <pre className="rounded-[12px] border border-black/15 bg-white p-4 font-sans text-[12.5px] leading-[1.55] text-black whitespace-pre-wrap break-words max-h-72 overflow-y-auto">
@@ -768,7 +841,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
 
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] uppercase tracking-[0.05em] font-semibold text-black">
+                    <p className="text-[12px] uppercase tracking-[0.05em] font-semibold text-black">
                       Follow-up dates
                     </p>
                     <button
@@ -864,6 +937,21 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
                 maxLength={80}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </label>
+
+            <label className="col-span-2 sm:col-span-1">
+              Price ({currencySymbol})
+              <input
+                name="price"
+                type="number"
+                min="1"
+                max="100000"
+                step="0.01"
+                required
+                value={editPrice}
+                onChange={(e) => setEditPrice(e.target.value)}
                 className={INPUT_CLASS}
               />
             </label>
@@ -968,8 +1056,8 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
               </select>
             </label>
 
-            <p className="col-span-2 text-[11.5px] font-normal text-black/75">
-              To change the price, use the <strong>Update price</strong> section under Price memory so price rise tracking stays accurate.
+            <p className="col-span-2 text-[12px] font-normal text-black/75">
+              Price changes are saved in Price memory so you can see price rises over time.
             </p>
 
             {editError && (

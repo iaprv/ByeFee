@@ -25,6 +25,7 @@
 // SOFTWARE.
 
 import { type MouseEvent as ReactMouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { navigateTo } from '../lib/router';
 
 export interface GlassSegmentItem {
   key: string;
@@ -269,7 +270,7 @@ export function GlassSegments({
     variant === 'nav'
       ? 'px-2.5 xl:px-3.5 h-[28px] xl:h-[30px] text-[12.5px] xl:text-[13px]'
       : size === 'sm'
-        ? 'px-2.5 lg:px-3 py-1.5 text-[13px]'
+        ? 'px-2 sm:px-3.5 py-1.5 text-[12px] sm:text-[13px]'
         : fullWidth
           ? 'px-4 py-2 text-[14px]'
           : 'px-3.5 sm:px-4 py-1.5 text-[13px]';
@@ -606,7 +607,7 @@ export function GlassSegments({
         if (item) {
           onSelect?.(targetIdx, item);
           if (asNav && item.href) {
-            window.location.hash = item.href;
+            navigateTo(item.href);
           }
         }
       }
@@ -623,7 +624,7 @@ export function GlassSegments({
       <span>{item.label}</span>
       {item.count !== undefined && (
         <span
-          className="text-[11px] tabular-nums"
+          className="text-[12px] tabular-nums"
           style={{ color: countColor }}
         >
           {item.count}

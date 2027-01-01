@@ -1,26 +1,22 @@
 import { Layers, X } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
+import { isAppDashboardPath, NAV_EVENT } from '../lib/router';
+
 const DashboardCornerDrawer = lazy(() =>
   import('./DashboardCornerDrawer').then((m) => ({ default: m.DashboardCornerDrawer }))
 );
 
-function isDashboardHash(hash: string): boolean {
-  return (
-    hash.startsWith('#/dashboard') ||
-    hash.startsWith('#/calendar') ||
-    hash.startsWith('#/reminders') ||
-    hash.startsWith('#/sub/')
-  );
+function checkOnDashboard(): boolean {
+  if (typeof window === 'undefined') return false;
+  return isAppDashboardPath(window.location.pathname || '', window.location.hash || '');
 }
 
 export function DashboardCornerControl() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [onDashboard, setOnDashboard] = useState(() =>
-    typeof window !== 'undefined' ? isDashboardHash(window.location.hash || '') : false
-  );
+  const [onDashboard, setOnDashboard] = useState(() => checkOnDashboard());
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const handleClose = useCallback(() => {
@@ -30,12 +26,18 @@ export function DashboardCornerControl() {
   const handleNavigate = useCallback(() => setDrawerOpen(false), []);
 
   useEffect(() => {
-    const syncHash = () => {
-      setOnDashboard(isDashboardHash(window.location.hash || ''));
+    const syncRoute = () => {
+      setOnDashboard(checkOnDashboard());
       setDrawerOpen(false);
     };
-    window.addEventListener('hashchange', syncHash);
-    return () => window.removeEventListener('hashchange', syncHash);
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener(NAV_EVENT, syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener(NAV_EVENT, syncRoute);
+    };
   }, []);
 
   useEffect(() => {

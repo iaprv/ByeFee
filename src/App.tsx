@@ -5,10 +5,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { SilkBackground } from './components/SilkBackground';
 import { ThemeToggle } from './components/ThemeToggle';
 import { AuthProvider } from './context/AuthContext';
-import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { ThemeProvider } from './context/ThemeContext';
 import {
   getLoadedRouteComponent,
   type LazyPageKey,
@@ -16,6 +15,7 @@ import {
   prefetchRoute,
   scheduleIdlePrefetch,
 } from './lib/routePrefetch';
+import { getStaticPageTitle, NAV_EVENT, navigateTo, toCleanHref } from './lib/router';
 import { HomePage } from './pages/HomePage';
 
 const AddSubscriptionModal = lazy(() =>
@@ -23,7 +23,6 @@ const AddSubscriptionModal = lazy(() =>
 );
 
 const HOME_ANCHORS = new Set(['home', 'features', 'company', 'calendar', 'pricing']);
-const PAGE_EXIT_MS = 110;
 const SCROLL_STATE_KEY = '__bfEntryId';
 
 type PageKey = 'home' | LazyPageKey;
@@ -92,8 +91,11 @@ function parseHashRoute(hash: string): RouteState {
         case 'help':
         case 'contact':
         case 'about':
+        case 'pricing':
         case 'auth':
           return { page: head, id: '', hash };
+        case 'how-it-works':
+          return { page: 'howItWorks', id: '', hash };
         case 'report-bug':
         case 'bugs':
           return { page: 'reportBug', id: '', hash };
@@ -119,6 +121,15 @@ function parseHashRoute(hash: string): RouteState {
   const anchor = hash.slice(1);
   if (anchor === 'faq') {
     return { page: 'help', id: '', hash };
+  }
+  if (anchor === 'company') {
+    return { page: 'howItWorks', id: '', hash };
+  }
+  if (anchor === 'pricing') {
+    return { page: 'pricing', id: '', hash };
+  }
+  if (anchor === 'calendar' || anchor === 'features') {
+    return { page: 'calendar', id: '', hash };
   }
   if (HOME_ANCHORS.has(anchor)) {
     return { page: 'home', id: '', hash };
@@ -169,8 +180,11 @@ function parseCleanPathRoute(pathname: string): RouteState {
       case 'help':
       case 'contact':
       case 'about':
+      case 'pricing':
       case 'auth':
         return { page: head, id: '', hash: `#/${head}` };
+      case 'how-it-works':
+        return { page: 'howItWorks', id: '', hash: '#/how-it-works' };
       case 'report-bug':
       case 'bugs':
         return { page: 'reportBug', id: '', hash: `#/${head}` };
@@ -195,10 +209,19 @@ function parseCleanPathRoute(pathname: string): RouteState {
   return { page: 'notfound', id: '', hash: '' };
 }
 
-function getEffectiveHash(): string {
+function getEffectiveRouteLocation(): { pathname: string; hash: string; legacyHash: string } {
   const hash = window.location.hash || '';
-  if (hash && hash !== '#') return hash;
   const pathname = window.location.pathname || '/';
+  if (hash && hash.startsWith('#/')) {
+    return { pathname, hash, legacyHash: hash };
+  }
+  return { pathname, hash, legacyHash: '' };
+}
+
+function getEffectiveHash(): string {
+  const { pathname, hash, legacyHash } = getEffectiveRouteLocation();
+  if (legacyHash) return legacyHash;
+  if (hash && hash !== '#') return hash;
   if (pathname && pathname !== '/' && pathname !== '/index.html') {
     const parsed = parseCleanPathRoute(pathname);
     if (parsed.hash) return parsed.hash;
@@ -219,6 +242,15 @@ function getRouteFromLocation(hashOverride?: string): RouteState {
 }
 
 function getInitialNavSnapshot(): HistoryNavSnapshot {
+  // Normalize legacy #/... URLs (e.g. /guides#/guides/netflix -> /guides/netflix) on load.
+  if (window.location.hash && window.location.hash.startsWith('#/')) {
+    const clean = toCleanHref(window.location.hash);
+    try {
+      window.history.replaceState(window.history.state, '', clean);
+    } catch {
+      // Ignore history API restrictions
+    }
+  }
   const hash = getEffectiveHash();
   const existing = readCurrentEntryId();
   if (existing) {
@@ -243,7 +275,6 @@ function resolvePageComponent(page: PageKey): ComponentType<any> | null {
 }
 
 function AppContent() {
-  const { theme } = useTheme();
   const [nav, setNav] = useState<HistoryNavSnapshot>(() => getInitialNavSnapshot());
   const [displayedRoute, setDisplayedRoute] = useState<RouteState>(() =>
     getRouteFromLocation(nav.hash)
@@ -251,19 +282,15 @@ function AppContent() {
   const [loadedComponent, setLoadedComponent] = useState<ComponentType<any> | null>(() =>
     resolvePageComponent(getRouteFromLocation(nav.hash).page)
   );
-  const [stage, setStage] = useState<'idle' | 'exit' | 'enter'>('idle');
   const [loadErrorRoute, setLoadErrorRoute] = useState<RouteState | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [addModalName, setAddModalName] = useState<string | null>(null);
   const [renderTick, setRenderTick] = useState(0);
 
-  const exitTimerRef = useRef<number | null>(null);
   const navRequestIdRef = useRef(0);
   const displayedRouteRef = useRef<RouteState>(displayedRoute);
   const isFirstRunRef = useRef(true);
   const retryPendingRef = useRef(false);
-  const stageRef = useRef(stage);
-  stageRef.current = stage;
 
   const activeEntryIdRef = useRef<string>(nav.entryId);
   const scrollPositionsRef = useRef<Map<string, number>>(new Map());
@@ -294,9 +321,11 @@ function AppContent() {
     const cancelIdle = scheduleIdlePrefetch();
     const onIntent = (e: Event) => {
       const target = e.target as Element | null;
-      const link = target?.closest?.('a[href^="#/"]') as HTMLAnchorElement | null;
+      const link = target?.closest?.('a[href^="#/"], a[href^="/"]') as HTMLAnchorElement | null;
       const href = link?.getAttribute('href');
-      if (href) prefetchRoute(href);
+      if (href && !href.startsWith('/assets/') && !href.startsWith('/fonts/')) {
+        prefetchRoute(href);
+      }
     };
     document.addEventListener('pointerover', onIntent, { passive: true });
     document.addEventListener('touchstart', onIntent, { passive: true });
@@ -307,12 +336,53 @@ function AppContent() {
     };
   }, []);
 
+  // Intercept same-origin internal clean path links so navigation stays SPA-fast without reloads.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+      }
+      const target = e.target as Element | null;
+      const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!link) return;
+      if (link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+      const rawHref = link.getAttribute('href') || '';
+      if (
+        !rawHref ||
+        rawHref.startsWith('http://') ||
+        rawHref.startsWith('https://') ||
+        rawHref.startsWith('mailto:') ||
+        rawHref.startsWith('tel:') ||
+        rawHref.startsWith('data:') ||
+        rawHref.startsWith('blob:')
+      ) {
+        return;
+      }
+      if (
+        rawHref.startsWith('/assets/') ||
+        rawHref.startsWith('/fonts/') ||
+        rawHref.startsWith('/api/') ||
+        rawHref === '/robots.txt' ||
+        rawHref === '/sitemap.xml' ||
+        rawHref === '/manifest.webmanifest'
+      ) {
+        return;
+      }
+      if (rawHref.startsWith('#/') || rawHref.startsWith('/')) {
+        e.preventDefault();
+        navigateTo(rawHref);
+      }
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
+
   // Continuously record scroll position for the active history entry when idle.
   useEffect(() => {
     let rafId: number | null = null;
     const recordScroll = () => {
       rafId = null;
-      if (restoringScrollRef.current || stageRef.current !== 'idle') return;
+      if (restoringScrollRef.current) return;
       scrollPositionsRef.current.set(activeEntryIdRef.current, window.scrollY);
     };
     const onScroll = () => {
@@ -328,15 +398,23 @@ function AppContent() {
     };
   }, []);
 
-  // Listen to both popstate and hashchange to distinguish Back/Forward from new link clicks.
+  // Listen to popstate, hashchange, and clean navigate events to distinguish Back/Forward from new link clicks.
   useEffect(() => {
     const syncNavigation = () => {
+      if (window.location.hash && window.location.hash.startsWith('#/')) {
+        const clean = toCleanHref(window.location.hash);
+        try {
+          window.history.replaceState(window.history.state, '', clean);
+        } catch {
+          // Ignore history API restrictions
+        }
+      }
       const hash = getEffectiveHash();
       const existingId = readCurrentEntryId();
       const prevEntryId = activeEntryIdRef.current;
 
-      // Save the leaving page's scroll position if we weren't already mid-transition.
-      if (!restoringScrollRef.current && stageRef.current === 'idle') {
+      // Save the leaving page's scroll position.
+      if (!restoringScrollRef.current) {
         scrollPositionsRef.current.set(prevEntryId, window.scrollY);
       }
 
@@ -358,9 +436,11 @@ function AppContent() {
 
     window.addEventListener('popstate', syncNavigation);
     window.addEventListener('hashchange', syncNavigation);
+    window.addEventListener(NAV_EVENT, syncNavigation);
     return () => {
       window.removeEventListener('popstate', syncNavigation);
       window.removeEventListener('hashchange', syncNavigation);
+      window.removeEventListener(NAV_EVENT, syncNavigation);
     };
   }, []);
 
@@ -424,14 +504,9 @@ function AppContent() {
     return finish;
   }, [renderTick]);
 
-  // Coordinate chunk preloading with the existing exit/enter fade transition.
+  // Instant route switching without exit/enter animations.
   useEffect(() => {
     const requestId = ++navRequestIdRef.current;
-
-    if (exitTimerRef.current !== null) {
-      window.clearTimeout(exitTimerRef.current);
-      exitTimerRef.current = null;
-    }
 
     const nextRoute = getRouteFromLocation(nav.hash);
     const currentRoute = displayedRouteRef.current;
@@ -487,22 +562,15 @@ function AppContent() {
           displayedRouteRef.current = nextRoute;
           setDisplayedRoute(nextRoute);
           setLoadedComponent(() => Comp);
-          setStage('enter');
           setRenderTick((t) => t + 1);
         })
         .catch(() => {
           if (navRequestIdRef.current !== requestId) return;
           setLoadErrorRoute(nextRoute);
           setLoadedComponent(null);
-          setStage('idle');
         });
       return;
     }
-
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const smoothOrAuto: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
 
     // Retrying a failed route should always bypass the same-route shortcut.
     const forceRetry = retryPendingRef.current;
@@ -510,7 +578,6 @@ function AppContent() {
     const sameRouteWithoutError = !forceRetry && targetKey === currentKey && !loadErrorRoute;
 
     if (sameRouteWithoutError) {
-      setStage((prev) => (prev === 'exit' ? 'idle' : prev));
       if (nextRoute.hash !== currentRoute.hash) {
         displayedRouteRef.current = nextRoute;
         setDisplayedRoute(nextRoute);
@@ -519,9 +586,9 @@ function AppContent() {
         pendingScrollActionRef.current = { type: 'restore', y: savedY };
         setRenderTick((t) => t + 1);
       } else if (nextRoute.page === 'home' && !nextRoute.hash.startsWith('#/')) {
-        scrollToHomeHash(nextRoute.hash, smoothOrAuto);
+        scrollToHomeHash(nextRoute.hash, 'auto');
       } else if (nextRoute.hash !== currentRoute.hash) {
-        window.scrollTo({ top: 0, behavior: smoothOrAuto });
+        window.scrollTo({ top: 0, behavior: 'auto' });
       }
       return;
     }
@@ -531,65 +598,25 @@ function AppContent() {
         ? Promise.resolve(HomePage)
         : loadRouteComponent(nextRoute.page);
 
-    const commitRoute = (Comp: ComponentType<any>) => {
-      if (navRequestIdRef.current !== requestId) return;
-      setLoadErrorRoute(null);
-      displayedRouteRef.current = nextRoute;
-      setDisplayedRoute(nextRoute);
-      setLoadedComponent(() => Comp);
-      setStage(reducedMotion ? 'idle' : 'enter');
-      queueScrollForNextRoute('instant' as ScrollBehavior);
-      setRenderTick((t) => t + 1);
-    };
-
-    if (reducedMotion || loadErrorRoute) {
-      void loadPromise
-        .then(commitRoute)
-        .catch(() => {
-          if (navRequestIdRef.current !== requestId) return;
-          displayedRouteRef.current = nextRoute;
-          setDisplayedRoute(nextRoute);
-          setLoadErrorRoute(nextRoute);
-          setLoadedComponent(null);
-          setStage('idle');
-          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-        });
-      return;
-    }
-
-    // Start the exit animation and chunk fetch in parallel so we never wait longer than PAGE_EXIT_MS once ready.
-    setStage('exit');
-    const exitDelay = new Promise<void>((resolve) => {
-      exitTimerRef.current = window.setTimeout(() => {
-        exitTimerRef.current = null;
-        resolve();
-      }, PAGE_EXIT_MS);
-    });
-
-    void Promise.all([loadPromise, exitDelay])
-      .then(([Comp]) => commitRoute(Comp))
+    void loadPromise
+      .then((Comp) => {
+        if (navRequestIdRef.current !== requestId) return;
+        setLoadErrorRoute(null);
+        displayedRouteRef.current = nextRoute;
+        setDisplayedRoute(nextRoute);
+        setLoadedComponent(() => Comp);
+        queueScrollForNextRoute('instant' as ScrollBehavior);
+        setRenderTick((t) => t + 1);
+      })
       .catch(() => {
         if (navRequestIdRef.current !== requestId) return;
-        if (exitTimerRef.current !== null) {
-          window.clearTimeout(exitTimerRef.current);
-          exitTimerRef.current = null;
-        }
         displayedRouteRef.current = nextRoute;
         setDisplayedRoute(nextRoute);
         setLoadErrorRoute(nextRoute);
         setLoadedComponent(null);
-        setStage('idle');
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       });
   }, [nav, retryCount]);
-
-  useEffect(() => {
-    return () => {
-      if (exitTimerRef.current !== null) {
-        window.clearTimeout(exitTimerRef.current);
-      }
-    };
-  }, []);
 
   const handleRetryLoad = () => {
     retryPendingRef.current = true;
@@ -601,6 +628,11 @@ function AppContent() {
   const appSection = getAppSection(page);
   const displayedKey = getRouteKey(displayedRoute);
   const ActiveComponent = loadedComponent;
+
+  // Keep document.title unique and descriptive for every route.
+  useEffect(() => {
+    document.title = getStaticPageTitle(page);
+  }, [page, id]);
 
   const renderPage = () => {
     if (loadErrorRoute) {
@@ -622,7 +654,7 @@ function AppContent() {
                 Retry
               </button>
               <a
-                href="#home"
+                href="/"
                 className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[14px] px-5 py-2.5 text-[15px] font-medium text-black cursor-pointer"
               >
                 Go home
@@ -644,38 +676,24 @@ function AppContent() {
       return (
         <ActiveComponent
           onNavigate={(path: string) => {
-            window.location.hash = `#${path}`;
+            navigateTo(path);
           }}
         />
       );
     }
     if (page === 'home') return <ActiveComponent onAdd={openAddModal} />;
+    if (page === 'pricing') return <ActiveComponent onAdd={openAddModal} />;
     return <ActiveComponent />;
   };
 
   return (
     <div className="relative min-h-[100dvh] bg-[var(--bg-page)] text-black overflow-x-clip">
-      <SilkBackground
-        style={theme === 'dark' ? 'darkPaper' : 'paper'}
-        scale={2.1}
-        speed={0.55}
-        tiltLight
-      />
       <div className="relative z-10">
         <Navbar />
 
         <main className="min-h-[100dvh]">
           {appSection && <AppSectionTabs active={appSection} onAdd={() => openAddModal('')} />}
-          <div
-            key={`${displayedKey}:${retryCount}`}
-            className="page-stage"
-            data-stage={stage}
-            onAnimationEnd={(e) => {
-              if (e.target === e.currentTarget && stage === 'enter') {
-                setStage('idle');
-              }
-            }}
-          >
+          <div key={`${displayedKey}:${retryCount}`}>
             {renderPage()}
           </div>
         </main>

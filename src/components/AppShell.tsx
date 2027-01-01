@@ -5,10 +5,10 @@ import { GlassSegments, type GlassSegmentItem } from './GlassSegments';
 export type AppSectionKey = 'dashboard' | 'calendar' | 'reminders' | 'profile';
 
 const APP_TABS: GlassSegmentItem[] = [
-  { key: 'dashboard', label: 'Dashboard', href: '#/dashboard' },
-  { key: 'calendar', label: 'Calendar', href: '#/calendar' },
-  { key: 'reminders', label: 'Reminders', href: '#/reminders' },
-  { key: 'profile', label: 'Profile', href: '#/profile' },
+  { key: 'dashboard', label: 'My list', href: '/dashboard' },
+  { key: 'calendar', label: 'Calendar', href: '/calendar' },
+  { key: 'reminders', label: 'Reminders', href: '/reminders' },
+  { key: 'profile', label: 'Profile', href: '/profile' },
 ];
 
 export function AppSectionTabs({
@@ -21,21 +21,23 @@ export function AppSectionTabs({
   const activeIndex = APP_TABS.findIndex((t) => t.key === active);
 
   return (
-    <div className="max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-10 pt-10 sm:pt-14 lg:pt-16">
+    <div className="max-w-[1100px] mx-auto px-3 sm:px-6 lg:px-10 pt-10 sm:pt-14 lg:pt-16">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8 sm:mb-10">
         <GlassSegments
           asNav
           variant="ink"
+          size="sm"
           sounds
           ariaLabel="App sections"
           items={APP_TABS}
           activeIndex={activeIndex}
+          className="max-w-full"
         />
-        {onAdd && (
+        {onAdd && active !== 'dashboard' && (
           <button
             type="button"
             onClick={onAdd}
-            className="liquid-glass-cta inline-flex items-center justify-center gap-1.5 rounded-[12px] px-4 py-2 text-[13.5px] font-medium text-white cursor-pointer shrink-0"
+            className="liquid-glass-cta min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-[12px] px-4 py-2 text-[13.5px] font-medium text-white cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Add subscription</span>

@@ -9,36 +9,69 @@ import {
   PLANS_LAST_CHECKED,
   PlatformPlanOption,
   SUBSCRIPTION_PLANS,
-  TRIAL_DURATIONS,
-  TrialDurationKey,
 } from '../data/plans';
-import { createSubscription, MAX_SUBSCRIPTIONS, MAX_SUBSCRIPTIONS_MESSAGE } from '../lib/dataService';
-import { createLocalSubscription } from '../lib/localDataService';
+import { createLocalSubscription, LOCAL_MAX_SUBSCRIPTIONS } from '../lib/localDataService';
+import { navigateTo } from '../lib/router';
 import { scanSubscriptionScreenshot } from '../lib/screenshotOcr';
+import {
+  buildGoogleCalendarUrl,
+  getResultSummary,
+  hasPostSavePromptBeenShown,
+  markPostSavePromptShown,
+  REMINDER_HELPER_NOTE,
+} from '../lib/reminderHelpers';
 import {
   BillingCycle,
   CATEGORIES,
   CURRENCIES,
+  downloadIcsReminders,
   findDuplicateActivePlans,
   formatDisplayDate,
   formatMoney,
-  getTodayIso,
   inferCategory,
   PAY_VIA_OPTIONS,
   PayViaMethod,
   payViaToPaymentRail,
+  Subscription,
   SubscriptionCategory,
   SubscriptionPlan,
 } from '../types';
 import { ModalDialog } from './ModalDialog';
+
+const MAX_SUBSCRIPTIONS = LOCAL_MAX_SUBSCRIPTIONS;
+const MAX_SUBSCRIPTIONS_MESSAGE =
+  'You have reached the limit of 100 subscriptions. Remove one before adding another.';
 
 interface AddSubscriptionModalProps {
   initialName?: string;
   onClose: () => void;
 }
 
+type FieldErrors = {
+  app?: string;
+  plan?: string;
+  price?: string;
+  purchaseDate?: string;
+  trialEndDate?: string;
+  general?: string;
+};
+
 const INPUT_CLASS =
-  'metallic-input mt-1.5 w-full min-h-[44px] rounded-[12px] px-3.5 py-2.5 text-[14px] font-normal text-black';
+  'metallic-input mt-1.5 w-full min-h-[44px] rounded-[12px] px-3.5 py-2.5 text-[16px] font-normal text-black';
+
+function getDeviceLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addLocalDaysIso(baseIso: string, days: number): string {
+  const [y, m, d] = baseIso.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
 
 function getPayViaLabel(opt: PayViaMethod): string {
   if (opt === 'UPI AutoPay') return 'UPI automatic payment';
@@ -48,6 +81,9 @@ function getPayViaLabel(opt: PayViaMethod): string {
 export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscriptionModalProps) {
   const { user, isLocalMode, profile, subscriptions, refreshUserData } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const todayIso = useMemo(() => getDeviceLocalTodayIso(), []);
+  const defaultTrialEndIso = useMemo(() => addLocalDaysIso(todayIso, 7), [todayIso]);
 
   const initialMatched = initialName ? findPlatformPlans(initialName) : undefined;
 
@@ -66,14 +102,20 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [useCustomMonths, setUseCustomMonths] = useState(false);
   const [customMonths, setCustomMonths] = useState<number>(1);
+
+  const [dateMode, setDateMode] = useState<'today' | 'pick'>('today');
+  const [purchaseDate, setPurchaseDate] = useState(todayIso);
+
   const [isTrial, setIsTrial] = useState(false);
-  const [trialDuration, setTrialDuration] = useState<TrialDurationKey>('7d');
-  const [purchaseDate, setPurchaseDate] = useState(getTodayIso());
+  const [trialEndDate, setTrialEndDate] = useState(defaultTrialEndIso);
+
   const [payVia, setPayVia] = useState<PayViaMethod>('UPI AutoPay');
   const [planAction, setPlanAction] = useState<SubscriptionPlan>('keep');
   const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
 
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
@@ -81,6 +123,11 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
   const [scanError, setScanError] = useState('');
   const [fromScreenshot, setFromScreenshot] = useState(false);
   const [confirmedShot, setConfirmedShot] = useState(false);
+
+  const [savedSub, setSavedSub] = useState<Subscription | null>(null);
+  const [showRemindChoices, setShowRemindChoices] = useState(false);
+  const [reminderFeedback, setReminderFeedback] = useState('');
+  const [showPostSavePrompt, setShowPostSavePrompt] = useState(false);
 
   const currencyCode = profile?.currency ?? 'INR';
   const currencySymbol = CURRENCIES.find((c) => c.code === currencyCode)?.symbol ?? '₹';
@@ -97,18 +144,78 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
 
   const atLimit = subscriptions.length >= MAX_SUBSCRIPTIONS;
 
-  const computedNextDate = useMemo(
-    () =>
-      calculateNextChargeDate(purchaseDate, cycle, {
-        isTrial,
-        trialDuration,
-        customMonths: useCustomMonths && cycle !== 'weekly' ? customMonths : undefined,
-      }),
-    [purchaseDate, cycle, isTrial, trialDuration, useCustomMonths, customMonths]
-  );
+  const shouldShowPriceBox = isOtherApp || !platformEntry || customPriceMode || isTrial;
+
+  const computedNextDate = useMemo(() => {
+    if (isTrial) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(trialEndDate) ? trialEndDate : defaultTrialEndIso;
+    }
+    const baseDate = dateMode === 'today' ? todayIso : purchaseDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(baseDate)) return todayIso;
+    return calculateNextChargeDate(baseDate, cycle, {
+      customMonths: useCustomMonths && cycle !== 'weekly' ? customMonths : undefined,
+    });
+  }, [isTrial, trialEndDate, defaultTrialEndIso, dateMode, todayIso, purchaseDate, cycle, useCustomMonths, customMonths]);
 
   const numericPrice = Number(price);
   const hasValidPrice = Number.isFinite(numericPrice) && numericPrice > 0;
+
+  const isDirty = useMemo(() => {
+    if (name.trim() !== initialName.trim()) return true;
+    if (selectedPlanId !== '') return true;
+    if (price.trim() !== '') return true;
+    if (isTrial) return true;
+    if (dateMode === 'pick' && purchaseDate !== todayIso) return true;
+    if (fromScreenshot) return true;
+    return false;
+  }, [name, initialName, selectedPlanId, price, isTrial, dateMode, purchaseDate, todayIso, fromScreenshot]);
+
+  const clearError = (key: keyof FieldErrors) => {
+    setErrors((prev) => {
+      if (!prev[key] && !prev.general) return prev;
+      const next = { ...prev };
+      delete next[key];
+      delete next.general;
+      return next;
+    });
+  };
+
+  const handleBeforeClose = () => {
+    if (saving) return false;
+    if (savedSub) return true;
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return false;
+    }
+    return true;
+  };
+
+  const resetForAnother = () => {
+    setSavedSub(null);
+    setShowRemindChoices(false);
+    setReminderFeedback('');
+    setShowPostSavePrompt(false);
+    setName('');
+    setIsOtherApp(false);
+    setCategory('Streaming');
+    setSelectedPlanId('');
+    setCustomPriceMode(false);
+    setPrice('');
+    setCycle('monthly');
+    setUseCustomMonths(false);
+    setCustomMonths(1);
+    setDateMode('today');
+    setPurchaseDate(todayIso);
+    setIsTrial(false);
+    setTrialEndDate(defaultTrialEndIso);
+    setConfirmDuplicate(false);
+    setConfirmDiscard(false);
+    setFromScreenshot(false);
+    setConfirmedShot(false);
+    setScanError('');
+    setScanStatus('');
+    setErrors({});
+  };
 
   const handleSelectPopularApp = (appName: string, appCategory: SubscriptionCategory) => {
     setIsOtherApp(false);
@@ -116,7 +223,11 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
     setCategory(appCategory);
     setSelectedPlanId('');
     setCustomPriceMode(false);
-    setError('');
+    setPrice('');
+    setConfirmDuplicate(false);
+    clearError('app');
+    clearError('plan');
+    clearError('price');
   };
 
   const handleSelectOtherApp = () => {
@@ -124,7 +235,11 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
     setName('');
     setSelectedPlanId('');
     setCustomPriceMode(true);
-    setError('');
+    setPrice('');
+    setConfirmDuplicate(false);
+    clearError('app');
+    clearError('plan');
+    clearError('price');
   };
 
   const handleSelectPlan = (opt: PlatformPlanOption) => {
@@ -133,21 +248,23 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
     setPrice(String(opt.amount));
     setCycle(opt.billingCycle);
     setUseCustomMonths(false);
-    setIsTrial(false);
-    setError('');
+    clearError('plan');
+    clearError('price');
   };
 
   const handleSelectCustomPrice = () => {
     setSelectedPlanId('custom');
     setCustomPriceMode(true);
-    setError('');
+    setPrice('');
+    clearError('plan');
+    clearError('price');
   };
 
   const handleScanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setScanError('');
-    setError('');
+    setErrors({});
     setScanning(true);
     setScanProgress(5);
     setScanStatus('Reading screenshot on your device…');
@@ -165,6 +282,7 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
         setIsOtherApp(!matched);
         setSelectedPlanId('');
         setCustomPriceMode(true);
+        setConfirmDuplicate(false);
         foundAny = true;
       }
       if (result.category) setCategory(result.category);
@@ -174,7 +292,8 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
         foundAny = true;
       }
       if (result.date) {
-        setPurchaseDate(result.date);
+        setDateMode('pick');
+        setPurchaseDate(result.date > todayIso ? todayIso : result.date);
         foundAny = true;
       }
       if (result.billingCycle) {
@@ -184,7 +303,6 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
       }
       if (result.trial) {
         setIsTrial(true);
-        setShowMoreOptions(true);
         foundAny = true;
       }
 
@@ -192,17 +310,17 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
         setFromScreenshot(false);
         setConfirmedShot(false);
         setScanStatus('');
-        setScanError('Could not read the app or price clearly. Please fill the fields below.');
+        setScanError('Could not read the app or price clearly. Please fill the fields above.');
       } else {
         setFromScreenshot(true);
         setConfirmedShot(false);
-        setScanStatus('Filled from screenshot. Please check the details below before saving.');
+        setScanStatus('Filled from screenshot. Please check the details before saving.');
       }
     } catch {
       setFromScreenshot(false);
       setConfirmedShot(false);
       setScanStatus('');
-      setScanError('Could not read this screenshot. Please fill the fields below.');
+      setScanError('Could not read this screenshot. Please fill the fields above.');
     } finally {
       setScanning(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -211,34 +329,59 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    const nextErrors: FieldErrors = {};
 
     if (!isLocalMode && user && !user.emailVerified) {
-      setError('Please verify your email address before saving to your account.');
-      return;
+      nextErrors.general = 'Please verify your email address before saving to your account.';
     }
     if (atLimit) {
-      setError(MAX_SUBSCRIPTIONS_MESSAGE);
-      return;
+      nextErrors.general = MAX_SUBSCRIPTIONS_MESSAGE;
     }
     if (fromScreenshot && !confirmedShot) {
-      setError('Please confirm that the details from your screenshot look right.');
-      return;
+      nextErrors.general = 'Please confirm that the details from your screenshot look right.';
     }
+
     const cleanName = name.trim();
     if (!cleanName) {
-      setError('Please choose an app or type its name.');
-      return;
+      nextErrors.app = isOtherApp ? 'Enter the app name' : 'Choose an app';
+    } else if (platformEntry && !isTrial && !selectedPlanId && !customPriceMode) {
+      nextErrors.plan = 'Choose a plan';
     }
-    if (!hasValidPrice) {
-      setError('Please pick a plan or enter a price greater than 0.');
-      return;
+
+    if (shouldShowPriceBox && !hasValidPrice) {
+      nextErrors.price = isTrial ? 'Enter the price after trial' : 'Enter the price';
+    } else if (!platformEntry && !hasValidPrice) {
+      nextErrors.price = 'Enter the price';
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)) {
-      setError('Please pick a valid date.');
+
+    if (isTrial) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(trialEndDate)) {
+        nextErrors.trialEndDate = 'Pick when the trial ends';
+      }
+    } else {
+      const chosenDate = dateMode === 'today' ? todayIso : purchaseDate;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(chosenDate)) {
+        nextErrors.purchaseDate = 'Pick a valid date';
+      } else if (chosenDate > todayIso) {
+        nextErrors.purchaseDate = 'Pick today or an earlier date';
+      }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      if (nextErrors.trialEndDate || (isTrial && nextErrors.price)) {
+        setShowMoreOptions(true);
+      }
+      setErrors(nextErrors);
       return;
     }
 
+    if (duplicates.length > 0 && !confirmDuplicate) {
+      setErrors({});
+      setConfirmDuplicate(true);
+      return;
+    }
+
+    setErrors({});
     setSaving(true);
     try {
       const paymentRail = payViaToPaymentRail(payVia);
@@ -254,45 +397,236 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
         ...(billingIntervalMonths ? { billingIntervalMonths } : {}),
         nextRenewalDate: computedNextDate,
         trial: isTrial,
+        ...(isTrial ? { trialEndDate: computedNextDate } : {}),
         payVia,
         paymentRail,
         plan: planAction,
       };
+      let createdId = `saved_${Date.now()}`;
       if (isLocalMode || !user) {
-        createLocalSubscription(payload);
+        createdId = createLocalSubscription(payload);
       } else {
-        await createSubscription(user.uid, payload);
+        const { createSubscription } = await import('../lib/dataService');
+        const res = await createSubscription(user.uid, payload);
+        if (typeof res === 'string' && res) createdId = res;
       }
       await refreshUserData();
-      onClose();
-      window.location.hash = '#/dashboard';
+      const createdSub: Subscription = {
+        id: createdId,
+        ownerId: isLocalMode || !user ? 'local' : user.uid,
+        name: cleanName,
+        category,
+        amount: numericPrice,
+        billingCycle: cycle,
+        ...(billingIntervalMonths ? { billingIntervalMonths } : {}),
+        nextRenewalDate: computedNextDate,
+        status: 'active',
+        trial: isTrial,
+        payVia,
+        paymentRail,
+        plan: planAction,
+        cancelledOn: '',
+        paymentMethod: payVia,
+        vendorUrl: '',
+        cancelSteps: '',
+        notes: '',
+        proofRef: '',
+        proofDate: '',
+        proofNote: '',
+        reminderDaysBefore: 3,
+      };
+      setSavedSub(createdSub);
+      setShowRemindChoices(false);
+      setReminderFeedback('');
+      setConfirmDuplicate(false);
+      setConfirmDiscard(false);
+      if (isLocalMode && !hasPostSavePromptBeenShown()) {
+        setShowPostSavePrompt(true);
+      }
     } catch (err) {
-      setError(
-        err instanceof Error && err.message === MAX_SUBSCRIPTIONS_MESSAGE
-          ? MAX_SUBSCRIPTIONS_MESSAGE
-          : 'Could not save subscription. Please try again.'
-      );
+      setErrors({
+        general:
+          err instanceof Error && err.message === MAX_SUBSCRIPTIONS_MESSAGE
+            ? MAX_SUBSCRIPTIONS_MESSAGE
+            : 'Could not save right now. Please try again.',
+      });
     } finally {
       setSaving(false);
     }
   };
 
+  if (savedSub) {
+    const result = getResultSummary(savedSub, currencyCode);
+    const gcalUrl = buildGoogleCalendarUrl(savedSub, currencyCode);
+
+    const handlePhoneCalendar = () => {
+      const ok = downloadIcsReminders([savedSub], [3, 1], false, currencyCode);
+      setReminderFeedback(
+        ok
+          ? `Calendar file downloaded. ${REMINDER_HELPER_NOTE}`
+          : 'Could not create the calendar file. Try Google Calendar instead.'
+      );
+    };
+
+    const dismissPostSavePrompt = () => {
+      markPostSavePromptShown();
+      setShowPostSavePrompt(false);
+    };
+
+    return (
+      <ModalDialog
+        title={savedSub.name}
+        onClose={onClose}
+        onBeforeClose={handleBeforeClose}
+      >
+        <div className="space-y-5 text-black">
+          <div className="rounded-[18px] border border-black/15 bg-black/[0.025] p-5 sm:p-6 space-y-2 text-center">
+            <p className="text-[12px] uppercase tracking-[0.08em] font-semibold text-black/65">
+              {savedSub.trial ? 'Free trial saved' : 'Saved to your list'}
+            </p>
+            <h3 className="font-display font-bold text-[clamp(1.75rem,5vw,2.4rem)] leading-[1.1] tracking-[-0.03em] text-black">
+              {result.headline}
+            </h3>
+            <p className="text-[16px] leading-[1.5] text-black/85">
+              {result.subtext}
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {!showRemindChoices ? (
+              <button
+                type="button"
+                onClick={() => setShowRemindChoices(true)}
+                className="liquid-glass-cta min-h-[48px] w-full inline-flex items-center justify-center rounded-full px-6 text-[16px] font-medium text-white cursor-pointer"
+              >
+                Remind me
+              </button>
+            ) : (
+              <div className="rounded-[16px] border border-black/15 bg-white p-4 space-y-3">
+                <p className="text-[14px] font-semibold text-black">
+                  Choose where to get your reminder
+                </p>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  <a
+                    href={gcalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setReminderFeedback(REMINDER_HELPER_NOTE)}
+                    className="liquid-glass-cta min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[14px] font-medium text-white cursor-pointer"
+                  >
+                    Google Calendar
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handlePhoneCalendar}
+                    className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[14px] font-medium text-black cursor-pointer"
+                  >
+                    Phone calendar
+                  </button>
+                </div>
+                <p className="text-[13px] text-black/75 text-center">
+                  {REMINDER_HELPER_NOTE}
+                </p>
+                {reminderFeedback && (
+                  <p role="status" className="text-[13px] font-medium text-black text-center">
+                    {reminderFeedback}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="grid sm:grid-cols-3 gap-2.5">
+              <a
+                href={result.guideHref}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onClose();
+                  navigateTo(result.guideHref);
+                }}
+                className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[14px] font-medium text-black cursor-pointer text-center"
+              >
+                How to cancel
+              </a>
+              <button
+                type="button"
+                onClick={resetForAnother}
+                className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[14px] font-medium text-black cursor-pointer"
+              >
+                Add another
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigateTo('/dashboard');
+                }}
+                className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[14px] font-medium text-black cursor-pointer"
+              >
+                See my list
+              </button>
+            </div>
+          </div>
+
+          {showPostSavePrompt && (
+            <div className="rounded-[14px] border border-black/15 bg-black/[0.025] p-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[13px] text-black leading-[1.45] flex-1 min-w-[200px]">
+                Want this list on another phone too? You can sign in anytime — it&apos;s optional.
+              </p>
+              <div className="flex items-center gap-2">
+                <a
+                  href="/auth"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    dismissPostSavePrompt();
+                    onClose();
+                    navigateTo('/auth');
+                  }}
+                  className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[13px] font-medium text-black cursor-pointer"
+                >
+                  Sign in
+                </a>
+                <button
+                  type="button"
+                  onClick={dismissPostSavePrompt}
+                  className="min-h-[44px] inline-flex items-center justify-center px-3 text-[13px] font-medium text-black/75 underline underline-offset-4 cursor-pointer hover:text-black"
+                >
+                  Not now
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </ModalDialog>
+    );
+  }
+
   return (
-    <ModalDialog title="Add subscription" onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4 text-[13.5px] text-black">
+    <ModalDialog
+      title="Add a subscription"
+      onClose={onClose}
+      onBeforeClose={handleBeforeClose}
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5 text-[16px] text-black">
         {atLimit && (
           <div
             role="alert"
-            className="rounded-[12px] border border-black bg-white px-3.5 py-2.5 text-[13px] text-black"
+            className="rounded-[12px] border border-black bg-white px-3.5 py-2.5 text-[14px] text-black"
           >
             <strong>Limit reached:</strong> {MAX_SUBSCRIPTIONS_MESSAGE}
           </div>
         )}
 
-        {/* 1. App */}
+        {/* a) App */}
         <div className="space-y-2">
-          <p className="font-medium text-black">Which app?</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="font-semibold text-[15px] text-black">Which app?</p>
+            {errors.app && (
+              <span role="alert" className="text-[13px] font-semibold text-black">
+                {errors.app}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
             {SUBSCRIPTION_PLANS.map((app) => {
               const selected = !isOtherApp && name.trim().toLowerCase() === app.name.toLowerCase();
               return (
@@ -301,10 +635,10 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleSelectPopularApp(app.name, app.category)}
-                  className={`rounded-[9px] border px-2.5 py-1.5 text-[12.5px] font-medium cursor-pointer transition-colors ${
+                  className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-[13.5px] font-medium cursor-pointer transition-colors ${
                     selected
                       ? 'bg-black text-white border-black'
-                      : 'bg-white text-black border-black/18 hover:border-black'
+                      : 'bg-white text-black border-black/20 hover:border-black'
                   }`}
                 >
                   {app.name}
@@ -315,10 +649,10 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
               type="button"
               aria-pressed={isOtherApp}
               onClick={handleSelectOtherApp}
-              className={`rounded-[9px] border px-2.5 py-1.5 text-[12.5px] font-medium cursor-pointer transition-colors ${
+              className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-[13.5px] font-medium cursor-pointer transition-colors ${
                 isOtherApp
                   ? 'bg-black text-white border-black'
-                  : 'bg-white text-black border-black/18 hover:border-black'
+                  : 'bg-white text-black border-black/20 hover:border-black'
               }`}
             >
               Other
@@ -326,17 +660,18 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
           </div>
 
           {isOtherApp && (
-            <label className="block font-medium text-black pt-1">
+            <label className="block font-medium text-[15px] text-black pt-1">
               App name
               <input
                 name="name"
                 type="text"
-                required
                 maxLength={80}
                 value={name}
                 onChange={(e) => {
                   const val = e.target.value;
                   setName(val);
+                  setConfirmDuplicate(false);
+                  clearError('app');
                   if (val.trim()) setCategory(inferCategory(val.trim()));
                 }}
                 placeholder="e.g. Gym, Canva, Google One"
@@ -346,23 +681,20 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
           )}
         </div>
 
-        {duplicates.length > 0 && (
-          <p role="alert" className="rounded-[10px] border border-black bg-white px-3 py-2 text-[12.5px] text-black">
-            You already have an active entry for <strong>{duplicates[0].name}</strong> (
-            {formatMoney(duplicates[0].amount, currencyCode)}).
-          </p>
-        )}
-
-        {/* 2. Plan */}
-        {platformEntry ? (
-          <div className="space-y-2 rounded-[14px] border border-black/15 bg-black/[0.02] p-3.5">
+        {/* b) Plan */}
+        {platformEntry && (
+          <div className="space-y-2.5 rounded-[14px] border border-black/15 bg-black/[0.02] p-3.5">
             <div className="flex flex-wrap items-baseline justify-between gap-1">
-              <p className="text-[13px] font-semibold text-black">
-                Which plan?
-              </p>
-              <span className="text-[11px] text-black/60">
-                Checked {PLANS_LAST_CHECKED}
-              </span>
+              <p className="text-[15px] font-semibold text-black">Which plan?</p>
+              {errors.plan ? (
+                <span role="alert" className="text-[13px] font-semibold text-black">
+                  {errors.plan}
+                </span>
+              ) : (
+                <span className="text-[12px] text-black/65">
+                  Checked {PLANS_LAST_CHECKED}
+                </span>
+              )}
             </div>
             <div className="grid sm:grid-cols-2 gap-2">
               {platformEntry.plans.map((opt) => {
@@ -373,21 +705,21 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                     type="button"
                     aria-pressed={selected}
                     onClick={() => handleSelectPlan(opt)}
-                    className={`rounded-[11px] border px-3 py-2 text-left cursor-pointer transition-colors ${
+                    className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-left cursor-pointer transition-colors ${
                       selected
                         ? 'bg-black text-white border-black'
                         : 'bg-white text-black border-black/20 hover:border-black'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[13px]">{opt.label}</span>
-                      <span className="font-mono font-bold text-[13px] tabular-nums">
+                      <span className="font-semibold text-[14px]">{opt.label}</span>
+                      <span className="font-mono font-bold text-[14px] tabular-nums">
                         ₹{opt.amount.toLocaleString('en-IN')}
                       </span>
                     </div>
                     <p
-                      className={`text-[11px] mt-0.5 ${
-                        selected ? 'text-white/80' : 'text-black/65'
+                      className={`text-[12px] mt-0.5 ${
+                        selected ? 'text-white/80' : 'text-black/70'
                       }`}
                     >
                       {opt.summary}
@@ -399,40 +731,48 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                 type="button"
                 aria-pressed={customPriceMode}
                 onClick={handleSelectCustomPrice}
-                className={`rounded-[11px] border px-3 py-2 text-left cursor-pointer transition-colors ${
+                className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-left cursor-pointer transition-colors ${
                   customPriceMode
                     ? 'bg-black text-white border-black'
                     : 'bg-white text-black border-black/20 hover:border-black'
                 }`}
               >
-                <span className="font-semibold text-[13px]">My price is different</span>
+                <span className="font-semibold text-[14px]">My price is different</span>
                 <p
-                  className={`text-[11px] mt-0.5 ${
-                    customPriceMode ? 'text-white/80' : 'text-black/65'
+                  className={`text-[12px] mt-0.5 ${
+                    customPriceMode ? 'text-white/80' : 'text-black/70'
                   }`}
                 >
                   Enter your own price
                 </p>
               </button>
             </div>
-            <p className="text-[11.5px] text-black/65">{PLANS_DISCLAIMER}</p>
+            <p className="text-[12px] text-black/70">{PLANS_DISCLAIMER}</p>
           </div>
-        ) : null}
+        )}
 
-        {/* Editable price field */}
-        {(customPriceMode || !platformEntry || price !== '') && (
-          <label className="block font-medium text-black">
-            Price ({currencySymbol}){isTrial ? ' after free trial' : ''}
+        {/* Price box outside More options: only for Other or My price is different (non-trial) */}
+        {shouldShowPriceBox && !isTrial && (
+          <label className="block font-medium text-[16px] text-black">
+            <span className="flex items-baseline justify-between gap-2">
+              <span>Price ({currencySymbol})</span>
+              {errors.price && (
+                <span role="alert" className="text-[13px] font-semibold text-black">
+                  {errors.price}
+                </span>
+              )}
+            </span>
             <input
               name="price"
               type="number"
+              inputMode="decimal"
               min="1"
               max="100000"
               step="0.01"
-              required
               value={price}
               onChange={(e) => {
                 setPrice(e.target.value);
+                clearError('price');
                 if (selectedPlanId !== 'custom') setSelectedPlanId('');
               }}
               placeholder="e.g. 199"
@@ -441,56 +781,77 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
           </label>
         )}
 
-        {/* 3. How often you pay & 4. Date you bought it */}
-        <div className="grid sm:grid-cols-2 gap-3.5">
-          <label className="block font-medium text-black">
-            How often you pay
-            <select
-              name="cycle"
-              value={useCustomMonths ? 'custom' : cycle}
-              onChange={(e) => {
-                if (e.target.value === 'custom') {
-                  setCycle('monthly');
-                  setUseCustomMonths(true);
-                } else {
-                  setUseCustomMonths(false);
-                  setCycle(e.target.value as BillingCycle);
-                }
-              }}
-              className={INPUT_CLASS}
-            >
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-              <option value="quarterly">Every 3 months</option>
-              <option value="half_yearly">Every 6 months</option>
-              <option value="yearly">Yearly</option>
-              {useCustomMonths && <option value="custom">Custom months</option>}
-            </select>
-          </label>
+        {/* d) When did you last pay? (hidden for free trials since they ask "When does it end?") */}
+        {!isTrial && (
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="font-medium text-[15px] text-black">When did you last pay?</p>
+              {errors.purchaseDate && (
+                <span role="alert" className="text-[13px] font-semibold text-black">
+                  {errors.purchaseDate}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={dateMode === 'today'}
+                onClick={() => {
+                  setDateMode('today');
+                  setPurchaseDate(todayIso);
+                  clearError('purchaseDate');
+                }}
+                className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-[14px] font-medium cursor-pointer transition-colors ${
+                  dateMode === 'today'
+                    ? 'bg-black text-white border-black'
+                    : 'bg-white text-black border-black/20 hover:border-black'
+                }`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                aria-pressed={dateMode === 'pick'}
+                onClick={() => {
+                  setDateMode('pick');
+                  clearError('purchaseDate');
+                }}
+                className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-[14px] font-medium cursor-pointer transition-colors ${
+                  dateMode === 'pick'
+                    ? 'bg-black text-white border-black'
+                    : 'bg-white text-black border-black/20 hover:border-black'
+                }`}
+              >
+                Pick a date
+              </button>
+            </div>
+            {dateMode === 'pick' && (
+              <input
+                name="purchaseDate"
+                type="date"
+                aria-label="Date you last paid"
+                max={todayIso}
+                value={purchaseDate}
+                onChange={(e) => {
+                  setPurchaseDate(e.target.value);
+                  clearError('purchaseDate');
+                }}
+                className={INPUT_CLASS}
+              />
+            )}
+          </div>
+        )}
 
-          <label className="block font-medium text-black">
-            Date you bought it
-            <input
-              name="purchaseDate"
-              type="date"
-              required
-              value={purchaseDate}
-              onChange={(e) => setPurchaseDate(e.target.value)}
-              className={INPUT_CLASS}
-            />
-          </label>
-        </div>
-
-        {/* Next payment preview */}
-        <div
-          role="status"
-          className="rounded-[12px] border border-black/20 bg-black/[0.03] px-3.5 py-2.5 text-[13px] text-black flex flex-wrap items-center justify-between gap-2"
-        >
-          <span>
-            {isTrial ? 'Free trial ends' : 'Next payment'}:{' '}
-            <strong className="font-mono">{formatDisplayDate(computedNextDate)}</strong>
-          </span>
-          {hasValidPrice && (
+        {/* Next charge preview */}
+        {name.trim() && hasValidPrice && (
+          <div
+            role="status"
+            className="rounded-[12px] border border-black/20 bg-black/[0.03] px-3.5 py-2.5 text-[14px] text-black flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>
+              {isTrial ? 'Trial ends' : 'Next payment'}:{' '}
+              <strong className="font-mono">{formatDisplayDate(computedNextDate)}</strong>
+            </span>
             <span className="font-mono font-semibold tabular-nums">
               {formatMoney(numericPrice, currencyCode)} ·{' '}
               {formatHowOften(
@@ -498,16 +859,16 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                 useCustomMonths ? customMonths : undefined
               )}
             </span>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* More options (collapsible) */}
-        <div className="border-t border-black/10 pt-2">
+        {/* More options (stays closed) */}
+        <div className="border-t border-black/10 pt-1">
           <button
             type="button"
             aria-expanded={showMoreOptions}
             onClick={() => setShowMoreOptions((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-black hover:underline underline-offset-4 cursor-pointer py-1"
+            className="min-h-[44px] inline-flex items-center gap-1.5 text-[14px] font-semibold text-black hover:underline underline-offset-4 cursor-pointer"
           >
             {showMoreOptions ? (
               <ChevronUp className="w-4 h-4" aria-hidden="true" />
@@ -518,52 +879,118 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
           </button>
 
           {showMoreOptions && (
-            <div className="mt-3 space-y-4">
+            <div className="mt-2 space-y-4">
               {/* Free trial switch */}
               <div className="rounded-[12px] border border-black/15 bg-black/[0.02] p-3.5 space-y-3">
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  <span className="font-medium text-[13.5px] text-black">
-                    This is a free trial
+                <label className="flex items-center justify-between gap-3 cursor-pointer min-h-[44px]">
+                  <span className="font-medium text-[15px] text-black">
+                    I&apos;m on a free trial
                   </span>
                   <input
                     type="checkbox"
+                    role="switch"
+                    aria-checked={isTrial}
                     checked={isTrial}
-                    onChange={(e) => setIsTrial(e.target.checked)}
-                    className="accent-black w-4 h-4 rounded"
+                    onChange={(e) => {
+                      setIsTrial(e.target.checked);
+                      clearError('trialEndDate');
+                      clearError('plan');
+                      clearError('price');
+                    }}
+                    className="accent-black w-5 h-5 rounded cursor-pointer"
                   />
                 </label>
 
                 {isTrial && (
-                  <label className="block font-medium text-black">
-                    Free trial length
-                    <select
-                      name="trialDuration"
-                      value={trialDuration}
-                      onChange={(e) => setTrialDuration(e.target.value as TrialDurationKey)}
-                      className={INPUT_CLASS}
-                    >
-                      {TRIAL_DURATIONS.map((d) => (
-                        <option key={d.key} value={d.key}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <>
+                    <label className="block font-medium text-[15px] text-black">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span>When does it end?</span>
+                        {errors.trialEndDate && (
+                          <span role="alert" className="text-[13px] font-semibold text-black">
+                            {errors.trialEndDate}
+                          </span>
+                        )}
+                      </span>
+                      <input
+                        name="trialEndDate"
+                        type="date"
+                        min={todayIso}
+                        value={trialEndDate}
+                        onChange={(e) => {
+                          setTrialEndDate(e.target.value);
+                          clearError('trialEndDate');
+                        }}
+                        className={INPUT_CLASS}
+                      />
+                    </label>
+                    <label className="block font-medium text-[15px] text-black">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span>Price after trial ({currencySymbol})</span>
+                        {errors.price && (
+                          <span role="alert" className="text-[13px] font-semibold text-black">
+                            {errors.price}
+                          </span>
+                        )}
+                      </span>
+                      <input
+                        name="price"
+                        type="number"
+                        inputMode="decimal"
+                        min="1"
+                        max="100000"
+                        step="0.01"
+                        value={price}
+                        onChange={(e) => {
+                          setPrice(e.target.value);
+                          clearError('price');
+                        }}
+                        placeholder="e.g. 199"
+                        className={INPUT_CLASS}
+                      />
+                    </label>
+                  </>
                 )}
               </div>
+
+              {/* How often do you pay? */}
+              <label className="block font-medium text-[15px] text-black">
+                How often do you pay?
+                <select
+                  name="cycle"
+                  value={useCustomMonths ? 'custom' : cycle}
+                  onChange={(e) => {
+                    if (e.target.value === 'custom') {
+                      setCycle('monthly');
+                      setUseCustomMonths(true);
+                    } else {
+                      setUseCustomMonths(false);
+                      setCycle(e.target.value as BillingCycle);
+                    }
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="quarterly">Every 3 months</option>
+                  <option value="half_yearly">Every 6 months</option>
+                  <option value="yearly">Yearly</option>
+                  {useCustomMonths && <option value="custom">Custom months</option>}
+                </select>
+              </label>
 
               {/* Fill from screenshot */}
               <div className="rounded-[14px] border border-black/15 bg-black/[0.025] p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-[13.5px] text-black">
+                    <p className="font-semibold text-[14px] text-black">
                       Fill from screenshot
                     </p>
                     <p className="text-[12px] text-black/70">
-                      Reads the image right inside your browser. Nothing is uploaded.
+                      Reads the image in your browser. Nothing is uploaded.
                     </p>
                   </div>
-                  <label className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[10px] px-3 py-1.5 text-[12.5px] font-medium cursor-pointer">
+                  <label className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-[10px] px-3.5 py-2 text-[13px] font-medium cursor-pointer">
                     {scanning ? 'Reading…' : 'Choose screenshot'}
                     <input
                       ref={fileInputRef}
@@ -600,7 +1027,7 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
 
               {/* Paid using + Goal */}
               <div className="grid sm:grid-cols-2 gap-3.5">
-                <label className="block font-medium text-black">
+                <label className="block font-medium text-[14px] text-black">
                   Paid using
                   <select
                     name="payVia"
@@ -616,7 +1043,7 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                   </select>
                 </label>
 
-                <label className="block font-medium text-black">
+                <label className="block font-medium text-[14px] text-black">
                   What do you want to do?
                   <select
                     name="plan"
@@ -632,7 +1059,7 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
 
               {/* Category + custom interval */}
               <div className="grid sm:grid-cols-2 gap-3.5">
-                <label className="block font-medium text-black">
+                <label className="block font-medium text-[14px] text-black">
                   Category
                   <select
                     name="category"
@@ -648,7 +1075,7 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                   </select>
                 </label>
 
-                <label className="block font-medium text-black">
+                <label className="block font-medium text-[14px] text-black">
                   Custom repeat (months)
                   <select
                     name="customMonths"
@@ -678,45 +1105,103 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
         </div>
 
         {fromScreenshot && (
-          <label className="flex items-start gap-2.5 rounded-[10px] border border-black bg-white p-3 text-[12.5px] font-medium text-black cursor-pointer">
+          <label className="flex items-start gap-2.5 rounded-[10px] border border-black bg-white p-3 text-[13px] font-medium text-black cursor-pointer">
             <input
               type="checkbox"
               checked={confirmedShot}
               onChange={(e) => {
                 setConfirmedShot(e.target.checked);
-                setError('');
+                clearError('general');
               }}
-              className="accent-black w-4 h-4 mt-0.5 rounded shrink-0"
+              className="accent-black w-5 h-5 mt-0.5 rounded shrink-0"
             />
             <span>I checked the details filled from my screenshot and they look right.</span>
           </label>
         )}
 
-        {error && (
+        {errors.general && (
           <p
             role="alert"
-            className="text-[13px] font-medium text-black border border-black bg-white rounded-[10px] px-3 py-2"
+            className="text-[14px] font-medium text-black border border-black bg-white rounded-[10px] px-3.5 py-2.5"
           >
-            {error}
+            {errors.general}
           </p>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2 pt-1">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer"
+        {confirmDuplicate && duplicates.length > 0 && (
+          <div
+            role="alert"
+            className="rounded-[12px] border border-black bg-white p-3.5 text-[14px] text-black space-y-2.5"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={atLimit || saving || scanning || (fromScreenshot && !confirmedShot)}
-            className="liquid-glass-cta inline-flex items-center justify-center rounded-[12px] px-5 py-2.5 text-[14px] font-medium text-white cursor-pointer disabled:opacity-60"
-          >
-            {saving ? 'Saving…' : 'Save subscription'}
-          </button>
+            <p className="font-semibold">
+              You already added {name.trim()}. Add another one?
+            </p>
+            <p className="text-[13px] text-black/75">
+              Existing entry: <strong>{duplicates[0].name}</strong> (
+              {formatMoney(duplicates[0].amount, currencyCode)}).
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="liquid-glass-cta min-h-[44px] inline-flex items-center justify-center rounded-full px-5 text-[14px] font-medium cursor-pointer disabled:opacity-60"
+              >
+                {saving ? 'Saving…' : 'Yes, add another'}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setConfirmDuplicate(false)}
+                className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[14px] font-medium text-black cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="sticky bottom-0 -mx-5 sm:-mx-7 -mb-5 sm:-mb-7 px-5 sm:px-7 pt-3 pb-4 sm:pb-5 bg-white border-t border-black/10">
+          {confirmDiscard ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
+              <p className="font-semibold text-[15px] text-black">Discard this?</p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscard(false)}
+                  className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[14px] font-medium text-black cursor-pointer"
+                >
+                  Keep editing
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="liquid-glass-cta min-h-[44px] inline-flex items-center justify-center rounded-full px-5 text-[14px] font-medium cursor-pointer"
+                >
+                  Discard
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  if (handleBeforeClose()) onClose();
+                }}
+                className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-5 text-[14px] font-medium text-black cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={atLimit || saving || scanning || (fromScreenshot && !confirmedShot)}
+                className="liquid-glass-cta min-h-[48px] inline-flex items-center justify-center rounded-full px-6 text-[16px] font-medium cursor-pointer disabled:opacity-60"
+              >
+                {saving ? 'Saving…' : 'Show my cancel date'}
+              </button>
+            </div>
+          )}
         </div>
       </form>
     </ModalDialog>

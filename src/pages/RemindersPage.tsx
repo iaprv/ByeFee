@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { AppShell } from '../components/AppShell';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
-import { defaultReminders, saveReminderSettings } from '../lib/dataService';
 import { defaultLocalReminders, saveLocalReminderSettings } from '../lib/localDataService';
+import { buildGoogleCalendarUrl, REMINDER_HELPER_NOTE } from '../lib/reminderHelpers';
 import {
   cancelByDate,
   downloadIcsReminders,
@@ -16,16 +16,16 @@ import {
 
 const CARD = 'liquid-glass-card rounded-[20px] p-6 sm:p-8';
 const BTN_PRIMARY =
-  'liquid-glass-cta inline-flex items-center justify-center gap-2 rounded-[14px] px-5 py-3 text-[15px] font-medium text-white cursor-pointer disabled:opacity-60';
+  'liquid-glass-cta min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[14px] px-5 py-3 text-[15px] font-medium text-white cursor-pointer disabled:opacity-60';
 const BTN_SUBTLE =
-  'liquid-glass-btn-subtle inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer disabled:opacity-60';
+  'liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer disabled:opacity-60';
 
 export function RemindersPage() {
   const { user, isLocalMode, activeUid, dataLoading, dataError, profile, reminders, subscriptions, refreshUserData } = useAuth();
   const [statusMsg, setStatusMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const current = reminders ?? (isLocalMode ? defaultLocalReminders() : defaultReminders(activeUid));
+  const current = reminders ?? { ...defaultLocalReminders(), uid: activeUid };
   const currency = profile?.currency ?? 'INR';
   const nextSub = subscriptions.find(
     (s) => !isSubCancelled(s) && cancelByDate(s) >= getTodayStart()
@@ -33,7 +33,7 @@ export function RemindersPage() {
 
   const persistUpdate = async (patch: Partial<typeof current>) => {
     if (!isLocalMode && user && !user.emailVerified) {
-      setStatusMsg('Verify your email to save synced reminder preferences.');
+      setStatusMsg('Verify your email to save your reminder settings.');
       return;
     }
     setSaving(true);
@@ -42,6 +42,7 @@ export function RemindersPage() {
       if (isLocalMode || !user) {
         saveLocalReminderSettings(patch);
       } else {
+        const { saveReminderSettings } = await import('../lib/dataService');
         await saveReminderSettings({ ...current, ...patch, uid: user.uid });
       }
       await refreshUserData();
@@ -70,7 +71,7 @@ export function RemindersPage() {
     );
     setStatusMsg(
       ok
-        ? 'Downloaded your calendar file with alerts 3 days and 1 day before each payment, plus simple steps to cancel.'
+        ? `Calendar file downloaded. ${REMINDER_HELPER_NOTE}`
         : 'Add an upcoming subscription first.'
     );
   };
@@ -79,7 +80,7 @@ export function RemindersPage() {
     <AppShell
       active="reminders"
       title="Reminders"
-      intro="Download your calendar file to get alerts in Google Calendar, Apple Calendar, or Outlook 3 days and 1 day before each payment."
+      intro="Add reminders to Google Calendar or your phone calendar so you get an alert before each payment."
     >
       {!isLocalMode && <VerifyEmailBanner />}
 
@@ -150,7 +151,7 @@ export function RemindersPage() {
           </div>
 
           <div className="rounded-[12px] border border-black/15 bg-black/[0.03] p-4 mb-5 space-y-2">
-            <p className="text-[11px] uppercase tracking-[0.05em] font-semibold text-black/65">
+            <p className="text-[12px] uppercase tracking-[0.05em] font-semibold text-black/65">
               What is included
             </p>
             <ul className="text-[12.5px] text-black/75 space-y-1">
@@ -166,15 +167,36 @@ export function RemindersPage() {
               : 'Add an upcoming subscription to preview your message.'}
           </p>
 
-          <button type="button" className={BTN_PRIMARY} onClick={handleDownloadIcs}>
-            Add reminders to my calendar
-          </button>
+          <div className="flex flex-wrap gap-2.5">
+            {nextSub && (
+              <a
+                href={buildGoogleCalendarUrl(nextSub, currency)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={BTN_PRIMARY}
+              >
+                Google Calendar
+              </a>
+            )}
+            <button
+              type="button"
+              className={nextSub ? BTN_SUBTLE : BTN_PRIMARY}
+              onClick={handleDownloadIcs}
+            >
+              Phone calendar
+            </button>
+          </div>
 
-          <p role="status" className="text-[13px] mt-3 font-medium text-black">
-            {statusMsg}
+          <p className="text-[13px] font-medium text-black mt-3">
+            {REMINDER_HELPER_NOTE}
           </p>
-          <p className="text-[11px] text-black/65 mt-2">
-            Works with Google Calendar, Apple Calendar, and Outlook. Download again whenever you add or edit a plan.
+          {statusMsg && (
+            <p role="status" className="text-[13px] mt-1.5 font-medium text-black">
+              {statusMsg}
+            </p>
+          )}
+          <p className="text-[12px] text-black/65 mt-2">
+            Works with Google Calendar, Apple Calendar, and Outlook. Update your calendar whenever you add or edit a plan.
           </p>
         </div>
 
@@ -210,7 +232,7 @@ export function RemindersPage() {
               <h2 className="font-display font-bold text-[20px] text-black">
                 WhatsApp &amp; email alerts
               </h2>
-              <span className="rounded-full border border-black/25 px-2.5 py-0.5 text-[11px] font-medium text-black">
+              <span className="rounded-full border border-black/25 px-2.5 py-0.5 text-[12px] font-medium text-black">
                 Coming soon · ₹49/mo
               </span>
             </div>
@@ -218,7 +240,7 @@ export function RemindersPage() {
               Want automated WhatsApp and email renewal alerts? Join early access for ByeFee Plus (₹49/month or ₹499/year). Nothing is charged today.
             </p>
           </div>
-          <a href="#pricing" className={BTN_SUBTLE}>
+          <a href="/#pricing" className={BTN_SUBTLE}>
             View pricing
           </a>
         </div>

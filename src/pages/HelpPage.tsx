@@ -3,7 +3,7 @@ import { AppShell } from '../components/AppShell';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
 import { BYEFEE_FAQS } from '../data/faq';
-import { createSupportTicket, listSupportTickets } from '../lib/dataService';
+import { navigateTo } from '../lib/router';
 import { SupportTicket, TicketType } from '../types';
 
 const CARD = 'liquid-glass-card rounded-[20px] p-6 sm:p-8';
@@ -31,7 +31,8 @@ export function HelpPage() {
       setTickets([]);
       return;
     }
-    void listSupportTickets(user.uid)
+    void import('../lib/dataService')
+      .then(({ listSupportTickets }) => listSupportTickets(user.uid))
       .then(setTickets)
       .catch((err) => console.error('Could not load tickets', err));
   }, [user]);
@@ -39,7 +40,7 @@ export function HelpPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
-      window.location.hash = '#/auth';
+      navigateTo('/auth');
       return;
     }
     if (!user.emailVerified) {
@@ -49,6 +50,7 @@ export function HelpPage() {
     setSaving(true);
     setStatusMsg('');
     try {
+      const { createSupportTicket, listSupportTickets } = await import('../lib/dataService');
       await createSupportTicket(user.uid, {
         type,
         subject,
@@ -131,13 +133,13 @@ export function HelpPage() {
         </p>
         <div className="flex flex-wrap gap-2.5">
           <a
-            href="#/report-bug"
+            href="/report-bug"
             className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer"
           >
             Report a bug
           </a>
           <a
-            href="#/contact"
+            href="/contact"
             className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer"
           >
             Contact page
@@ -155,7 +157,7 @@ export function HelpPage() {
               <p className="text-[14px] text-black">
                 Sign in to save a help request, question, or billing complaint to your account.
               </p>
-              <a href="#/auth" className={BTN_PRIMARY}>
+              <a href="/auth" className={BTN_PRIMARY}>
                 Login / Register
               </a>
             </div>
@@ -243,7 +245,7 @@ export function HelpPage() {
                     <span className="font-semibold text-[14px] text-black">
                       {t.subject}
                     </span>
-                    <span className="text-[11px] uppercase border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black">
+                    <span className="text-[12px] uppercase border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black">
                       {t.status.replace('_', ' ')}
                     </span>
                   </div>

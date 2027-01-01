@@ -1,11 +1,9 @@
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { BYEFEE_FAQS } from '../data/faq';
-import { useReveal } from '../hooks/useReveal';
 
 export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-  const listReveal = useReveal();
 
   return (
     <section
@@ -21,23 +19,18 @@ export function FaqSection() {
         </h2>
         <p className="text-[16px] leading-[1.6] text-black">
           Quick answers on privacy, cancelling, reminders, and your data. Need more? Check{' '}
-          <a href="#/guides" className="underline underline-offset-4 hover:opacity-70">
+          <a href="/guides" className="underline underline-offset-4 hover:opacity-70">
             Guides
           </a>{' '}
           or{' '}
-          <a href="#/help" className="underline underline-offset-4 hover:opacity-70">
+          <a href="/help" className="underline underline-offset-4 hover:opacity-70">
             Help
           </a>
           .
         </p>
       </div>
 
-      <div
-        ref={listReveal.ref}
-        className={`reveal liquid-glass-card rounded-[20px] divide-y divide-black/[0.08] max-w-4xl ${
-          listReveal.visible ? 'is-visible' : ''
-        }`}
-      >
+      <div className="liquid-glass-card rounded-[16px] divide-y divide-black/[0.08] max-w-4xl">
         {BYEFEE_FAQS.map((item, idx) => {
           const isOpen = openIndex === idx;
           const panelId = `faq-panel-${idx}`;

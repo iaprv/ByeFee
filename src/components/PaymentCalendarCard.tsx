@@ -182,7 +182,7 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
             >
               <span className="leading-none">{dayNum}</span>
               {hasCharge && (
-                <span className="text-[9px] sm:text-[11px] leading-tight font-medium opacity-95 truncate max-w-full px-0.5">
+                <span className="text-[12px] leading-tight font-medium opacity-95 truncate max-w-full px-0.5">
                   {dueLabel}
                 </span>
               )}
@@ -253,18 +253,18 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
                 className="flex items-center justify-between gap-4 py-3 text-[14px]"
               >
                 <a
-                  href={`#/sub/${ev.sub.id}`}
+                  href={`/sub/${ev.sub.id}`}
                   className="text-black hover:underline underline-offset-4 transition-colors truncate"
                 >
                   <span className="font-mono font-semibold text-black mr-2 tabular-nums">
                     {ev.day} {shortMonthLabel}
                   </span>
                   {ev.sub.name}
-                  <span className="ml-2 text-[10px] uppercase tracking-[0.04em] border border-black/20 px-1.5 py-0.5 rounded-[5px] text-black/75">
+                  <span className="ml-2 text-[12px] uppercase tracking-[0.04em] border border-black/20 px-1.5 py-0.5 rounded-[5px] text-black/75">
                     {formatPaymentRailBadge(ev.sub)}
                   </span>
                   {ev.sub.trial && (
-                    <span className="ml-2 text-[10px] uppercase px-1.5 py-0.5 rounded-[5px] accent-yellow-soft font-semibold">
+                    <span className="ml-2 text-[12px] uppercase px-1.5 py-0.5 rounded-[5px] accent-yellow-soft font-semibold">
                       Trial ends
                     </span>
                   )}

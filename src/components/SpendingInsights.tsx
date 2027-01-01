@@ -117,7 +117,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/65">
+            <p className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65">
               Leak detector
             </p>
             <h2
@@ -143,7 +143,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
             {leaks.trialsEndingSoon.map(({ sub, daysLeft }) => (
               <a
                 key={`trial-${sub.id}`}
-                href={`#/sub/${sub.id}`}
+                href={`/sub/${sub.id}`}
                 className="rounded-[14px] border border-black bg-white p-4 flex items-start gap-3 hover:bg-black/[0.03] transition-colors"
               >
                 <Clock className="w-4 h-4 text-black shrink-0 mt-0.5" aria-hidden="true" />
@@ -201,7 +201,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[13px]">
             <div className="rounded-[12px] border border-black/15 bg-black/[0.03] px-3.5 py-2">
-              <span className="block text-[10px] uppercase tracking-[0.05em] text-black/60">
+              <span className="block text-[12px] uppercase tracking-[0.05em] text-black/60">
                 Monthly
               </span>
               <span className="font-mono font-bold text-[15px] text-black tabular-nums">
@@ -209,7 +209,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
               </span>
             </div>
             <div className="rounded-[12px] border border-black/15 bg-black/[0.03] px-3.5 py-2">
-              <span className="block text-[10px] uppercase tracking-[0.05em] text-black/60">
+              <span className="block text-[12px] uppercase tracking-[0.05em] text-black/60">
                 Annual
               </span>
               <span className="font-mono font-bold text-[15px] text-black tabular-nums">
@@ -226,7 +226,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div>
-              <h3 className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-4">
+              <h3 className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-4">
                 Upcoming 6-month schedule
               </h3>
               <div className="grid grid-cols-6 gap-2 sm:gap-3 items-end h-[170px] pt-6">
@@ -239,19 +239,19 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
                       className="flex flex-col items-center justify-end h-full gap-1.5"
                       title={`${point.label}: ${formatMoney(point.amount, currency)}`}
                     >
-                      <span className="font-mono text-[10px] sm:text-[11px] font-medium text-black tabular-nums truncate max-w-full">
+                      <span className="font-mono text-[12px] font-medium text-black tabular-nums truncate max-w-full">
                         {point.amount > 0 ? formatMoney(point.amount, currency) : formatMoney(0, currency)}
                       </span>
                       <div className="w-full flex-1 flex items-end">
                         <div
-                          className={`bar-grow-y w-full rounded-t-[8px] transition-all duration-300 ${
+                          className={`w-full rounded-t-[8px] transition-all duration-300 ${
                             point.amount > 0 ? 'bg-black' : 'bg-black/15'
                           }`}
                           style={{ height: `${heightPct}%` }}
                           aria-hidden="true"
                         />
                       </div>
-                      <span className="font-mono text-[11px] text-black/65 font-medium">
+                      <span className="font-mono text-[12px] text-black/65 font-medium">
                         {point.label}
                       </span>
                     </div>
@@ -261,7 +261,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
             </div>
 
             <div>
-              <h3 className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-4">
+              <h3 className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-4">
                 Category split (monthly / annual)
               </h3>
               <ul className="space-y-3.5">
@@ -271,7 +271,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
                       <span className="font-medium text-black">
                         {row.category}
                         {row.count >= 2 && (
-                          <span className="ml-2 text-[10px] uppercase tracking-[0.04em] font-semibold border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black">
+                          <span className="ml-2 text-[12px] uppercase tracking-[0.04em] font-semibold border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black">
                             {row.count} plans
                           </span>
                         )}
@@ -287,7 +287,7 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
                     </div>
                     <div className="w-full h-2.5 rounded-full bg-black/10 overflow-hidden">
                       <div
-                        className={`bar-grow-x h-full rounded-full transition-all duration-300 ${
+                        className={`h-full rounded-full transition-all duration-300 ${
                           row.count >= 2 ? 'bg-black' : 'bg-black/75'
                         }`}
                         style={{ width: `${Math.max(4, row.percent)}%` }}

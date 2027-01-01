@@ -7,7 +7,7 @@ const BLOCKS = [
   ],
   [
     'Where your data lives',
-    'Your subscriptions, reminders, and settings save automatically right in your browser so you can start without signing up. If you choose to sign in, they are synced privately across your devices.',
+    'Your subscriptions, reminders, and settings save automatically right in your browser so you can start without signing up. If you choose to sign in, they stay private on all your devices.',
   ],
   [
     'Screenshot reading (stays on your device)',
@@ -27,11 +27,11 @@ const BLOCKS = [
   ],
   [
     'Reminders & offline use',
-    'Reminders work through calendar files (.ics) you add to your own calendar app and in-app alerts when you open ByeFee. There are no automated email, SMS, or WhatsApp reminders yet. Installing ByeFee to your home screen keeps it working offline.',
+    'Reminders work through Google Calendar or your phone calendar app and in-app alerts when you open ByeFee. There are no automated email, SMS, or WhatsApp reminders yet. Installing ByeFee to your home screen keeps it working offline.',
   ],
   [
     'Your control',
-    'Download your subscription list for Excel/Google Sheets or clear all saved browser data anytime from Profile. If signed in, you can also delete your account and all synced data after confirming your identity.',
+    'Download your saved list or clear all saved browser data anytime from Profile. If signed in, you can also delete your account and all saved data after confirming your identity.',
   ],
 ];
 
@@ -60,7 +60,7 @@ export function PrivacyPage() {
               byefee.in@gmail.com
             </a>{' '}
             or visit our{' '}
-            <a href="#/contact" className="font-semibold underline underline-offset-4">
+            <a href="/contact" className="font-semibold underline underline-offset-4">
               Contact page
             </a>
             .

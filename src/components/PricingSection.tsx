@@ -1,7 +1,6 @@
 import { Check, Copy, Mail } from 'lucide-react';
 import { useState } from 'react';
-import { ButtonWithIcon } from '@/components/ui/button-witn-icon';
-import { useReveal } from '../hooks/useReveal';
+import LinkButton from '@/components/ui/link-button';
 import { GlassSegments } from './GlassSegments';
 import { ModalDialog } from './ModalDialog';
 
@@ -20,10 +19,10 @@ const BILLING_SEGMENTS = [
 
 const FREE_FEATURES = [
   'Up to 100 subscriptions and free trials',
-  'Cancel-by dates, payment calendar, and .ics calendar reminders',
+  'Cancel-by dates, payment calendar, and calendar reminders',
   'Fill from screenshot on your device and private proof storage',
   'Download or restore your saved data anytime',
-  'Saves automatically in your browser — optional sign-in to sync',
+  'Saves automatically in your browser — optional sign-in to keep on other devices',
 ];
 
 const PLUS_FEATURES = [
@@ -40,7 +39,6 @@ export function PricingSection({ onStart }: PricingSectionProps) {
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [preferredChannels, setPreferredChannels] = useState<'both' | 'whatsapp' | 'email'>('both');
   const [copied, setCopied] = useState(false);
-  const cardsReveal = useReveal();
 
   const isYearly = billing === 'yearly';
   const plusPrice = isYearly ? '₹499' : '₹49';
@@ -100,13 +98,9 @@ export function PricingSection({ onStart }: PricingSectionProps) {
         />
       </div>
 
-      <div ref={cardsReveal.ref} className="grid grid-cols-1 lg:grid-cols-2 gap-5 max-w-5xl">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 max-w-5xl">
         {/* Free Tier */}
-        <div
-          className={`reveal reveal-delay-1 liquid-glass-card rounded-[20px] p-6 sm:p-8 flex flex-col justify-between gap-6 ${
-            cardsReveal.visible ? 'is-visible' : ''
-          }`}
-        >
+        <div className="liquid-glass-card rounded-[16px] p-6 sm:p-8 flex flex-col justify-between gap-6">
           <div className="space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -114,7 +108,7 @@ export function PricingSection({ onStart }: PricingSectionProps) {
                   ByeFee Free
                 </h3>
                 <p className="text-[14px] leading-[1.5] text-black/75 mt-1">
-                  Saves automatically in your browser. Optional sign-in to sync across devices.
+                  Saves automatically in your browser. Optional sign-in to keep your list on other devices.
                 </p>
               </div>
               <div className="flex items-baseline gap-1.5 shrink-0">
@@ -139,22 +133,25 @@ export function PricingSection({ onStart }: PricingSectionProps) {
           </div>
 
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-            <ButtonWithIcon
-              label="Add your first plan"
+            <LinkButton
+              btnText="Add your first plan"
+              mobileText="Add your first plan"
+              textColor="currentColor"
+              hoverColor="currentColor"
+              clickedColor="currentColor"
+              compact={false}
+              disableNavigation
+              liquidGlass
               onClick={onStart}
-              size="md"
-              icon="arrow"
+              iconClassName="size-4 max-[1025px]:size-4 max-md:size-4"
+              className="inline-flex items-center justify-center rounded-full px-6 h-12 text-[14px] sm:text-[15px] max-[1025px]:text-[14px] max-md:text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
             />
             <span className="text-[12px] text-black/65">No account needed</span>
           </div>
         </div>
 
         {/* Paid Tier: WhatsApp & Email Alerts */}
-        <div
-          className={`reveal reveal-delay-2 liquid-glass-card accent-card-blue rounded-[20px] p-6 sm:p-8 flex flex-col justify-between gap-6 ${
-            cardsReveal.visible ? 'is-visible' : ''
-          }`}
-        >
+        <div className="liquid-glass-card accent-card-blue rounded-[16px] p-6 sm:p-8 flex flex-col justify-between gap-6">
           <div className="space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -162,7 +159,7 @@ export function PricingSection({ onStart }: PricingSectionProps) {
                   <h3 className="font-display font-bold text-[22px] tracking-[-0.02em] text-black">
                     ByeFee Plus
                   </h3>
-                  <span className="rounded-full accent-blue-solid px-2.5 py-0.5 text-[11px] font-medium tracking-[0.02em]">
+                  <span className="rounded-full accent-blue-solid px-2.5 py-0.5 text-[12px] font-medium tracking-[0.02em]">
                     Coming soon
                   </span>
                 </div>
@@ -177,7 +174,7 @@ export function PricingSection({ onStart }: PricingSectionProps) {
                   </span>
                   <span className="text-[13px] text-black">{plusCadence}</span>
                 </div>
-                <p className="text-[11.5px] text-black/65 mt-1">{plusNote}</p>
+                <p className="text-[12px] text-black/65 mt-1">{plusNote}</p>
               </div>
             </div>
 
@@ -195,11 +192,18 @@ export function PricingSection({ onStart }: PricingSectionProps) {
           </div>
 
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-            <ButtonWithIcon
-              label="Notify me"
+            <LinkButton
+              btnText="Notify me"
+              mobileText="Notify me"
+              textColor="currentColor"
+              hoverColor="currentColor"
+              clickedColor="currentColor"
+              compact={false}
+              disableNavigation
+              liquidGlass
               onClick={() => setWaitlistOpen(true)}
-              size="md"
-              icon="arrow"
+              iconClassName="size-4 max-[1025px]:size-4 max-md:size-4"
+              className="inline-flex items-center justify-center rounded-full px-6 h-12 text-[14px] sm:text-[15px] max-[1025px]:text-[14px] max-md:text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
             />
             <span className="text-[12px] text-black/65">Not billed yet</span>
           </div>

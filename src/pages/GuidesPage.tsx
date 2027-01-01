@@ -38,7 +38,7 @@ export function GuidesPage() {
             <ShieldCheck className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/65">
+            <p className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65">
               Good to know
             </p>
             <h2
@@ -116,22 +116,22 @@ export function GuidesPage() {
           {filteredGuides.map((guide) => (
             <a
               key={guide.slug}
-              href={`#/guides/${guide.slug}`}
+              href={`/guides/${guide.slug}`}
               className="group apple-tile rounded-[20px] p-5 flex flex-col justify-between gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-                  <span className="text-[10px] uppercase tracking-[0.05em] text-black/65 font-semibold">
+                  <span className="text-[12px] uppercase tracking-[0.05em] text-black/65 font-semibold">
                     {guide.category}
                   </span>
-                  <span className="text-[10px] uppercase tracking-[0.04em] border border-black/20 px-1.5 py-0.5 rounded-[5px] text-black/70">
+                  <span className="text-[12px] uppercase tracking-[0.04em] border border-black/20 px-1.5 py-0.5 rounded-[5px] text-black/70">
                     {guide.verified ? 'Verified' : 'Not yet verified'}
                   </span>
                 </div>
                 <h2 className="font-display font-bold text-[19px] tracking-[-0.02em] text-black">
                   {guide.name}
                 </h2>
-                <p className="text-[11px] text-black/60 mt-1">
+                <p className="text-[12px] text-black/60 mt-1">
                   Last checked: <span className="font-mono">{guide.lastChecked}</span>
                 </p>
               </div>
@@ -159,7 +159,7 @@ export function GuidesPage() {
           <PaymentMethodTabs value={method} onChange={setMethod} className="mb-5" />
 
           <div className="rounded-[14px] border border-black/15 bg-black/[0.03] p-4 mb-5">
-            <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black/65">
+            <p className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65">
               {activeRailMeta.where}
             </p>
             <p className="text-[14px] font-medium text-black mt-1">

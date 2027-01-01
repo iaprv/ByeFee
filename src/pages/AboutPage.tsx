@@ -1,6 +1,6 @@
 import { BellRing, CalendarClock, ShieldCheck, Wallet } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
-import { ButtonWithIcon } from '@/components/ui/button-witn-icon';
+import LinkButton from '@/components/ui/link-button';
 import { ByeFeeLogo } from '../components/ByeFeeLogo';
 import { prefetchRoute } from '../lib/routePrefetch';
 
@@ -54,7 +54,7 @@ export function AboutPage() {
           <div className="flex md:flex-col items-center md:items-start gap-4">
             <div className="apoorv-pfp-frame w-20 h-20 sm:w-24 sm:h-24 rounded-[22px] overflow-hidden flex items-center justify-center shrink-0">
               <img
-                src="/assets/aistudio/doodle_beard_slant_mouth_299674d3.png"
+                src="/assets/founder-doodle.webp"
                 alt="Apoorv Singh"
                 width={96}
                 height={96}
@@ -157,23 +157,34 @@ export function AboutPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <ButtonWithIcon
-            href="#/dashboard"
-            label="Open Dashboard"
-            onMouseEnter={() => prefetchRoute('#/dashboard')}
-            onFocus={() => prefetchRoute('#/dashboard')}
-            size="md"
-            icon="arrow"
+        <div className="flex flex-wrap items-center gap-3.5 shrink-0">
+          <LinkButton
+            href="/dashboard"
+            btnText="Open Dashboard"
+            mobileText="Open Dashboard"
+            textColor="currentColor"
+            hoverColor="currentColor"
+            clickedColor="currentColor"
+            compact={false}
+            liquidGlass
+            onMouseEnter={() => prefetchRoute('/dashboard')}
+            onFocus={() => prefetchRoute('/dashboard')}
+            iconClassName="size-4 max-[1025px]:size-4 max-md:size-4"
+            className="inline-flex items-center justify-center rounded-full px-6 h-12 text-[14px] sm:text-[15px] max-[1025px]:text-[14px] max-md:text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           />
-          <a
-            href="#/help"
-            onMouseEnter={() => prefetchRoute('#/help')}
-            onFocus={() => prefetchRoute('#/help')}
-            className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[14px] px-5 py-3 text-[14px] font-medium text-black"
-          >
-            Share feedback
-          </a>
+          <LinkButton
+            href="/help"
+            btnText="Share feedback"
+            mobileText="Share feedback"
+            textColor="currentColor"
+            hoverColor="var(--accent-blue)"
+            clickedColor="var(--accent-blue)"
+            compact={false}
+            onMouseEnter={() => prefetchRoute('/help')}
+            onFocus={() => prefetchRoute('/help')}
+            iconClassName="size-4 max-[1025px]:size-4 max-md:size-4"
+            className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-full px-5 h-12 text-[14px] max-[1025px]:text-[14px] max-md:text-[14px] font-medium text-black"
+          />
         </div>
       </section>
     </AppShell>

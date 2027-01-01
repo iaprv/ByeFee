@@ -521,7 +521,7 @@ export function WalletStack({
                     {pass.headerField && (
                       <div className="text-right shrink-0">
                         <p
-                          className="text-[10px] uppercase tracking-[0.06em]"
+                          className="text-[12px] uppercase tracking-[0.06em]"
                           style={{ opacity: quietOpacity }}
                         >
                           {pass.headerField.label}
@@ -539,7 +539,7 @@ export function WalletStack({
                       {pass.fields.map((field) => (
                         <div key={field.label} className="min-w-0">
                           <p
-                            className="text-[10px] uppercase tracking-[0.06em]"
+                            className="text-[12px] uppercase tracking-[0.06em]"
                             style={{ opacity: quietOpacity }}
                           >
                             {field.label}
@@ -573,7 +573,7 @@ export function WalletStack({
                     <div className="px-[18px] pt-0.5 pb-5 space-y-3">
                       <div className="rounded-[12px] bg-[#FFFFFF] px-4 py-3.5 text-[#0A0A0A]">
                         <PassBarcode code={pass.code} />
-                        <p className="text-[11px] tracking-[0.06em] text-center text-[#0A0A0A] mt-2 truncate">
+                        <p className="text-[12px] tracking-[0.06em] text-center text-[#0A0A0A] mt-2 truncate">
                           {pass.code}
                         </p>
                       </div>

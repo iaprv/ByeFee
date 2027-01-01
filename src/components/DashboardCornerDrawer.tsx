@@ -14,7 +14,7 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { findGuideForSubscriptionName } from '../data/guides';
-import { ButtonWithIcon } from '@/components/ui/button-witn-icon';
+import LinkButton from '@/components/ui/link-button';
 import {
   calculateTotals,
   cancelByDate,
@@ -167,14 +167,16 @@ export function DashboardCornerDrawer({
 
       const headerField = expired
         ? { label: 'Trial ended', value: shortDate(sub.nextRenewalDate) }
-        : diff <= 0
-          ? { label: 'Cancel by', value: 'Today' }
-          : diff <= 7
-            ? { label: 'Cancel in', value: `${diff}d` }
-            : { label: 'Next bill', value: shortDate(sub.nextRenewalDate) };
+        : diff < 0
+          ? { label: 'Payment', value: 'Due today' }
+          : diff === 0
+            ? { label: 'Cancel by', value: 'Today' }
+            : diff <= 7
+              ? { label: 'Cancel in', value: `${diff}d` }
+              : { label: 'Next bill', value: shortDate(sub.nextRenewalDate) };
 
       const matchedGuide = findGuideForSubscriptionName(sub.name);
-      const actionHref = `#/sub/${sub.id}`;
+      const actionHref = `/sub/${sub.id}`;
       const actionLabel = matchedGuide
         ? 'View details & guide'
         : 'Open subscription';
@@ -190,8 +192,12 @@ export function DashboardCornerDrawer({
           { label: 'Amount', value: formatMoney(sub.amount, currency) },
           { label: 'Cycle', value: sub.billingCycle.charAt(0).toUpperCase() + sub.billingCycle.slice(1) },
           {
-            label: expired ? 'Ended' : 'Cancel by',
-            value: expired ? formatDisplayDate(sub.nextRenewalDate) : formatDisplayDate(cDate),
+            label: expired ? 'Ended' : diff < 0 ? 'Payment' : 'Cancel by',
+            value: expired
+              ? formatDisplayDate(sub.nextRenewalDate)
+              : diff < 0
+                ? 'Due today'
+                : formatDisplayDate(cDate),
           },
           { label: 'Status', value: expired ? 'Check trial' : sub.trial ? 'Trial' : 'Active' },
         ],
@@ -219,14 +225,14 @@ export function DashboardCornerDrawer({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`drawer-scrim fixed inset-0 z-[55] ${closing ? 'exit-backdrop' : 'transition-opacity'}`}
+        className="drawer-scrim fixed inset-0 z-[55]"
       />
 
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Dashboard quick wallet"
-        className={`${closing ? 'exit-fade' : 'wallet-fade'} pointer-events-auto fixed top-[calc(max(14px,env(safe-area-inset-top))+58px)] sm:top-[84px] left-3 sm:left-6 z-[60] w-[min(410px,calc(100vw-24px))] max-h-[calc(100dvh-96px)] flex flex-col apple-glass-card rounded-[20px] overflow-hidden`}
+        className={`${closing ? 'hidden' : ''} pointer-events-auto fixed top-[calc(max(14px,env(safe-area-inset-top))+58px)] sm:top-[84px] left-3 sm:left-6 z-[60] w-[min(410px,calc(100vw-24px))] max-h-[calc(100dvh-96px)] flex flex-col apple-glass-card rounded-[16px] overflow-hidden`}
       >
         {/* Top summary header */}
         <div className="px-5 pt-4 pb-3.5 border-b border-black/[0.08] shrink-0 space-y-2.5">
@@ -237,12 +243,12 @@ export function DashboardCornerDrawer({
                   Dashboard
                 </h2>
                 {isLocalMode && (
-                  <span className="text-[10px] uppercase tracking-[0.05em] font-semibold border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black">
+                  <span className="text-[12px] uppercase tracking-[0.05em] font-semibold border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black">
                     Local
                   </span>
                 )}
               </div>
-              <p className="text-[11.5px] text-black/75 mt-0.5 tabular-nums">
+              <p className="text-[12px] text-black/75 mt-0.5 tabular-nums">
                 <span className="font-mono font-medium text-black">{formatMoney(totals.month, currency)}</span>/mo
                 {monthlyBudget > 0 ? (
                   <>
@@ -269,12 +275,12 @@ export function DashboardCornerDrawer({
             <div className="space-y-1">
               <div className="w-full h-1.5 rounded-full bg-black/10 overflow-hidden">
                 <div
-                  className="bar-grow-x h-full rounded-full bg-black transition-[width] duration-300"
+                  className="h-full rounded-full bg-black transition-[width] duration-300"
                   style={{ width: `${clampedWidth}%` }}
                 />
               </div>
               {(isOver || isNear) && (
-                <p className="text-[10.5px] font-semibold text-black">
+                <p className="text-[12px] font-semibold text-black">
                   {isOver
                     ? `Over monthly budget (${Math.round(budgetRatio)}%)`
                     : `Above 80% of monthly budget (${Math.round(budgetRatio)}%)`}
@@ -307,20 +313,31 @@ export function DashboardCornerDrawer({
 
         {/* Footer actions */}
         <div className="px-4 py-3 border-t border-black/[0.08] bg-white/45 flex items-center justify-between gap-2 shrink-0">
-          <a
-            href="#/calendar"
+          <LinkButton
+            href="/calendar"
+            btnText="Calendar"
+            mobileText="Calendar"
+            textColor="currentColor"
+            hoverColor="var(--accent-blue)"
+            clickedColor="var(--accent-blue)"
+            compact={false}
             onClick={handleNavigate}
-            className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-full px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer"
-          >
-            Calendar
-          </a>
+            iconClassName="size-3.5 max-[1025px]:size-3.5 max-md:size-3.5"
+            className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-full px-3.5 py-2 text-[13px] max-[1025px]:text-[13px] max-md:text-[13px] font-medium text-black cursor-pointer"
+          />
 
-          <ButtonWithIcon
-            href="#/dashboard"
-            label="Open full dashboard"
+          <LinkButton
+            href="/dashboard"
+            btnText="Open full dashboard"
+            mobileText="Open full dashboard"
+            textColor="currentColor"
+            hoverColor="currentColor"
+            clickedColor="currentColor"
+            compact={false}
+            liquidGlass
             onClick={handleNavigate}
-            size="sm"
-            icon="arrow"
+            iconClassName="size-3.5 max-[1025px]:size-3.5 max-md:size-3.5"
+            className="inline-flex items-center justify-center rounded-full px-4 h-9 text-[12.5px] max-[1025px]:text-[12.5px] max-md:text-[12.5px] font-medium whitespace-nowrap"
           />
         </div>
       </aside>

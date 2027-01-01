@@ -22,7 +22,7 @@ export const BYEFEE_FAQS: FaqItem[] = [
   },
   {
     q: 'Do you send email, WhatsApp, SMS, or push reminders?',
-    a: 'No. Automated email, WhatsApp, SMS, and push reminders are not active yet. Today, reminders work via downloadable .ics calendar files (with 3-day and 1-day alerts plus cancel steps) and in-app alerts when you open ByeFee.',
+    a: 'No. Automated email, WhatsApp, SMS, and push reminders are not active yet. Today, reminders work through Google Calendar or your phone calendar (with 3-day and 1-day alerts plus cancel steps) and in-app alerts when you open ByeFee.',
   },
   {
     q: 'What if I am charged after cancelling?',

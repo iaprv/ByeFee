@@ -29,7 +29,7 @@ export function ContactPage() {
     >
       <div className="grid md:grid-cols-2 gap-6">
         <div className={CARD}>
-          <p className="text-[11px] uppercase tracking-[0.06em] font-semibold text-black mb-2">
+          <p className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black mb-2">
             Support email
           </p>
           <h2 className="font-display font-bold text-[clamp(1.05rem,5vw,1.5rem)] leading-[1.2] tracking-[-0.02em] text-black whitespace-nowrap mb-3">
@@ -81,27 +81,27 @@ export function ContactPage() {
             </h3>
             <ul className="space-y-2 text-[14px] font-medium text-black">
               <li>
-                <a href="#/help" className="apple-link">
+                <a href="/help" className="apple-link">
                   Help and complaints
                 </a>
               </li>
               <li>
-                <a href="#/report-bug" className="apple-link">
+                <a href="/report-bug" className="apple-link">
                   Report a bug or glitch
                 </a>
               </li>
               <li>
-                <a href="#/guides" className="apple-link">
+                <a href="/guides" className="apple-link">
                   Cancellation guides
                 </a>
               </li>
               <li>
-                <a href="#/privacy" className="apple-link">
+                <a href="/privacy" className="apple-link">
                   Privacy and security
                 </a>
               </li>
               <li>
-                <a href="#/dashboard" className="apple-link">
+                <a href="/dashboard" className="apple-link">
                   Open dashboard
                 </a>
               </li>

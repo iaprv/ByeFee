@@ -1,20 +1,21 @@
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ButtonWithIcon } from '@/components/ui/button-witn-icon';
+import LinkButton from '@/components/ui/link-button';
 import { useAuth } from '../context/AuthContext';
 import { prefetchRoute } from '../lib/routePrefetch';
+import { NAV_EVENT } from '../lib/router';
 import { ByeFeeLogo } from './ByeFeeLogo';
 import { GlassSegments, type GlassSegmentItem } from './GlassSegments';
 import { PWAInstallButton } from './PWAInstallButton';
 
 const NAV_LINKS: GlassSegmentItem[] = [
-  { key: 'home', label: 'Home', href: '#home' },
-  { key: 'how', label: 'How it works', href: '#company' },
-  { key: 'calendar', label: 'Calendar', href: '#calendar' },
-  { key: 'pricing', label: 'Pricing', href: '#pricing' },
-  { key: 'guides', label: 'Guides', href: '#/guides' },
-  { key: 'about', label: 'About', href: '#/about' },
-  { key: 'dashboard', label: 'Dashboard', href: '#/dashboard' },
+  { key: 'home', label: 'Home', href: '/' },
+  { key: 'how', label: 'How it works', href: '/how-it-works' },
+  { key: 'calendar', label: 'Calendar', href: '/calendar' },
+  { key: 'pricing', label: 'Pricing', href: '/pricing' },
+  { key: 'guides', label: 'Guides', href: '/guides' },
+  { key: 'about', label: 'About', href: '/about' },
+  { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
 ];
 
 function resolveActiveNavIndex(): number {
@@ -39,7 +40,9 @@ function resolveActiveNavIndex(): number {
     return -1;
   }
   if (!path || path === '/' || path === '/index.html') return 0;
+  if (path.startsWith('/how-it-works')) return 1;
   if (path.startsWith('/calendar')) return 2;
+  if (path.startsWith('/pricing')) return 3;
   if (path.startsWith('/guides')) return 4;
   if (path.startsWith('/about')) return 5;
   if (
@@ -88,9 +91,11 @@ export function Navbar() {
     };
     window.addEventListener('hashchange', syncRoute);
     window.addEventListener('popstate', syncRoute);
+    window.addEventListener(NAV_EVENT, syncRoute);
     return () => {
       window.removeEventListener('hashchange', syncRoute);
       window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener(NAV_EVENT, syncRoute);
     };
   }, []);
 
@@ -111,7 +116,7 @@ export function Navbar() {
           className="liquid-glass-nav w-fit max-w-full h-[42px] sm:h-[46px] rounded-full pl-3.5 pr-1.5 sm:pl-4 sm:pr-1.5 flex items-center gap-2.5 sm:gap-3.5"
         >
           <a
-            href="#home"
+            href="/"
             onClick={() => {
               setActiveNavIdx(0);
               setMenuOpen(false);
@@ -140,14 +145,20 @@ export function Navbar() {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <PWAInstallButton variant="nav" />
 
-            <ButtonWithIcon
-              href={user ? '#/dashboard' : '#/auth'}
-              label={user ? displayFirstName : 'Login'}
-              ariaLabel={user ? `Open dashboard (${displayFirstName})` : 'Log in to ByeFee'}
-              size="sm"
-              tone="dark"
-              onMouseEnter={() => prefetchRoute(user ? '#/dashboard' : '#/auth')}
-              onFocus={() => prefetchRoute(user ? '#/dashboard' : '#/auth')}
+            <LinkButton
+              href={user ? '/dashboard' : '/auth'}
+              btnText={user ? displayFirstName : 'Login'}
+              mobileText={user ? displayFirstName : 'Login'}
+              aria-label={user ? `Open dashboard (${displayFirstName})` : 'Log in to ByeFee'}
+              textColor="currentColor"
+              hoverColor="currentColor"
+              clickedColor="currentColor"
+              compact={false}
+              liquidGlass
+              onMouseEnter={() => prefetchRoute(user ? '/dashboard' : '/auth')}
+              onFocus={() => prefetchRoute(user ? '/dashboard' : '/auth')}
+              iconClassName="size-3.5 max-[1025px]:size-3.5 max-md:size-3.5"
+              className="inline-flex items-center justify-center rounded-full px-3.5 h-8 text-[12px] sm:text-[12.5px] max-[1025px]:text-[12px] max-md:text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black whitespace-nowrap"
             />
 
             <button

@@ -13,6 +13,8 @@ export type LazyPageKey =
   | 'contact'
   | 'reportBug'
   | 'about'
+  | 'howItWorks'
+  | 'pricing'
   | 'auth'
   | 'sub'
   | 'notfound';
@@ -33,13 +35,16 @@ const ROUTE_LOADERS: Record<LazyPageKey, () => Promise<{ default: ComponentType<
   contact: () => import('../pages/ContactPage').then((m) => ({ default: m.ContactPage })),
   reportBug: () => import('../pages/ReportBugPage').then((m) => ({ default: m.ReportBugPage })),
   about: () => import('../pages/AboutPage').then((m) => ({ default: m.AboutPage })),
+  howItWorks: () =>
+    import('../pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage })),
+  pricing: () => import('../pages/PricingPage').then((m) => ({ default: m.PricingPage })),
   auth: () => import('../pages/AuthPage').then((m) => ({ default: m.AuthPage })),
   sub: () =>
     import('../pages/SubscriptionDetailPage').then((m) => ({ default: m.SubscriptionDetailPage })),
   notfound: () => import('../pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 };
 
-const IDLE_PREFETCH_ORDER: LazyPageKey[] = ['dashboard'];
+const IDLE_PREFETCH_ORDER: LazyPageKey[] = [];
 
 interface NetworkInfo {
   saveData?: boolean;
@@ -78,14 +83,18 @@ function isLazyPageKey(key: string): key is LazyPageKey {
 
 function resolveKey(hrefOrKey: string): LazyPageKey | null {
   if (isLazyPageKey(hrefOrKey)) return hrefOrKey;
-  if (hrefOrKey.startsWith('#/guides/')) return 'guideDetail';
-  if (hrefOrKey.startsWith('#/sub/') || hrefOrKey.startsWith('#/subscription/')) return 'sub';
-  if (hrefOrKey.startsWith('#/report-bug') || hrefOrKey.startsWith('#/bug')) return 'reportBug';
-  if (hrefOrKey.startsWith('#/')) {
-    const key = hrefOrKey.slice(2).split(/[/?]/)[0];
-    return isLazyPageKey(key) ? key : null;
-  }
-  return null;
+  const normalized = hrefOrKey.startsWith('#/')
+    ? hrefOrKey.slice(1)
+    : hrefOrKey.startsWith('/')
+      ? hrefOrKey
+      : '';
+  if (!normalized) return null;
+  if (normalized.startsWith('/guides/')) return 'guideDetail';
+  if (normalized.startsWith('/sub/') || normalized.startsWith('/subscription/')) return 'sub';
+  if (normalized.startsWith('/report-bug') || normalized.startsWith('/bug')) return 'reportBug';
+  if (normalized.startsWith('/how-it-works')) return 'howItWorks';
+  const key = normalized.slice(1).split(/[/?#]/)[0];
+  return isLazyPageKey(key) ? key : null;
 }
 
 export function getLoadedRouteComponent(key: LazyPageKey): ComponentType<any> | null {
