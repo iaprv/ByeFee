@@ -105,10 +105,10 @@ export function Navbar() {
 
   return (
     <div className="sticky top-[max(12px,env(safe-area-inset-top))] sm:top-[20px] z-50 w-full px-3 sm:px-6 lg:px-10 pl-[62px] sm:pl-[86px] pr-[62px] sm:pr-[86px] pointer-events-none">
-      <div className="max-w-[1220px] mx-auto relative pointer-events-auto">
+      <div className="w-fit max-w-full mx-auto relative pointer-events-auto">
         <header
           data-scrolled={scrolled ? 'true' : 'false'}
-          className="liquid-glass-nav h-[48px] sm:h-[56px] rounded-full pl-4 pr-2 sm:pl-6 sm:pr-2.5 flex items-center justify-between gap-2 sm:gap-4"
+          className="liquid-glass-nav w-fit max-w-full h-[42px] sm:h-[46px] rounded-full pl-3.5 pr-1.5 sm:pl-4 sm:pr-1.5 flex items-center gap-2.5 sm:gap-3.5"
         >
           <a
             href="#home"
@@ -117,9 +117,9 @@ export function Navbar() {
               setMenuOpen(false);
             }}
             aria-label="ByeFee Home"
-            className="inline-flex items-center shrink-0 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black rounded-sm"
+            className="inline-flex items-center shrink-0 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black rounded-sm"
           >
-            <ByeFeeLogo className="h-[19px] sm:h-[22px]" />
+            <ByeFeeLogo className="h-[17px] sm:h-[19px]" />
           </a>
 
           <div className="hidden lg:flex items-center min-w-0">
@@ -155,7 +155,7 @@ export function Navbar() {
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-black/15 text-black hover:bg-black/[0.06] cursor-pointer transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-full border border-black/15 text-black hover:bg-black/[0.06] cursor-pointer transition-colors"
             >
               {menuOpen ? <X className="w-4 h-4" aria-hidden="true" /> : <Menu className="w-4 h-4" aria-hidden="true" />}
             </button>
@@ -165,7 +165,7 @@ export function Navbar() {
         {menuOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="lg:hidden mt-2 rounded-[22px] liquid-glass-card p-3 shadow-xl border border-black/12"
+            className="lg:hidden absolute left-1/2 -translate-x-1/2 top-[calc(100%+8px)] w-[min(240px,82vw)] rounded-[22px] liquid-glass-card p-3 shadow-xl border border-black/12"
           >
             <ul className="space-y-1">
               {NAV_LINKS.map((item, idx) => {

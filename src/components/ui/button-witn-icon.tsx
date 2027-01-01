@@ -33,9 +33,9 @@ const SIZE_STYLES: Record<
   }
 > = {
   sm: {
-    root: 'h-9 text-[12.5px] sm:text-[13px] ps-4 pe-10 hover:ps-10 hover:pe-4 focus-visible:ps-10 focus-visible:pe-4',
-    circle: 'w-7 h-7 right-1 group-hover:right-[calc(100%-32px)] group-focus-visible:right-[calc(100%-32px)]',
-    iconSize: 14,
+    root: 'h-8 text-[12px] sm:text-[12.5px] ps-3.5 pe-9 hover:ps-9 hover:pe-3.5 focus-visible:ps-9 focus-visible:pe-3.5',
+    circle: 'w-6 h-6 right-1 group-hover:right-[calc(100%-28px)] group-focus-visible:right-[calc(100%-28px)]',
+    iconSize: 13,
   },
   md: {
     root: 'h-12 text-sm sm:text-[15px] ps-6 pe-14 hover:ps-14 hover:pe-6 focus-visible:ps-14 focus-visible:pe-6',

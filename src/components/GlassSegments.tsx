@@ -267,7 +267,7 @@ export function GlassSegments({
   const styles = VARIANT_STYLES[variant];
   const padClass =
     variant === 'nav'
-      ? 'px-2.5 xl:px-3.5 h-[32px] xl:h-[34px] text-[12.5px] xl:text-[13px]'
+      ? 'px-2.5 xl:px-3.5 h-[28px] xl:h-[30px] text-[12.5px] xl:text-[13px]'
       : size === 'sm'
         ? 'px-2.5 lg:px-3 py-1.5 text-[13px]'
         : fullWidth

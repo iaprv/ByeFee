@@ -77,7 +77,7 @@ export function DashboardCornerControl() {
         onFocus={() => {
           if (import.meta.env.PROD) void import('./DashboardCornerDrawer');
         }}
-        className={`fixed top-[calc(max(14px,env(safe-area-inset-top))+2px)] sm:top-[22px] left-3 sm:left-6 z-[60] h-[44px] w-[44px] sm:h-[52px] sm:w-[52px] rounded-full liquid-glass-nav inline-flex items-center justify-center cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
+        className={`fixed top-[calc(max(12px,env(safe-area-inset-top))+1px)] sm:top-[21px] left-3 sm:left-6 z-[60] h-[40px] w-[40px] sm:h-[44px] sm:w-[44px] rounded-full liquid-glass-nav inline-flex items-center justify-center cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
           drawerOpen || onDashboard ? 'border-black/40! text-black' : 'text-black/80 hover:text-black'
         }`}
       >
