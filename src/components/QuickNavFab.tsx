@@ -10,12 +10,8 @@ function resolveCurrentPage(): 'home' | 'dashboard' | 'guides' | 'faq' | 'other'
   if (
     hash.startsWith('#/dashboard') ||
     hash.startsWith('#/sub/') ||
-    hash.startsWith('#/reminders') ||
-    hash.startsWith('#/profile') ||
     path.startsWith('/dashboard') ||
-    path.startsWith('/sub/') ||
-    path.startsWith('/reminders') ||
-    path.startsWith('/profile')
+    path.startsWith('/sub/')
   ) {
     return 'dashboard';
   }
@@ -76,9 +72,22 @@ export function QuickNavFab() {
     [current]
   );
 
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   return (
-    <div className="fixed bottom-[calc(max(16px,env(safe-area-inset-bottom))+4px)] right-4 sm:bottom-6 sm:right-6 z-[70]">
-      <GlassActionMenu items={items} arrangement="arc" />
+    <div className="fixed bottom-[calc(max(12px,env(safe-area-inset-bottom))+2px)] right-3 sm:bottom-6 sm:right-6 z-[70]">
+      <GlassActionMenu items={items} arrangement="arc" triggerSize={isMobile ? 46 : 56} itemSize={isMobile ? 44 : 48} />
     </div>
   );
 }

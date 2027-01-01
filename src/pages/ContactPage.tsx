@@ -1,4 +1,4 @@
-import { Check, Copy, Mail } from 'lucide-react';
+import { Check, Copy, Instagram, Linkedin, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { AppShell } from '../components/AppShell';
 
@@ -63,6 +63,32 @@ export function ContactPage() {
               Copied {SUPPORT_EMAIL} to your clipboard.
             </p>
           )}
+
+          <div className="mt-6 pt-5 border-t border-black/[0.1]">
+            <p className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black mb-2.5">
+              Connect with the creator
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="https://www.instagram.com/iaprv/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="liquid-glass-btn-subtle inline-flex items-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black"
+              >
+                <Instagram className="w-4 h-4" aria-hidden="true" />
+                <span>@iaprv</span>
+              </a>
+              <a
+                href="https://www.linkedin.com/in/iaprv"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="liquid-glass-btn-subtle inline-flex items-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black"
+              >
+                <Linkedin className="w-4 h-4" aria-hidden="true" />
+                <span>www.linkedin.com/in/iaprv</span>
+              </a>
+            </div>
+          </div>
         </div>
 
         <div className={`${CARD} space-y-5`}>

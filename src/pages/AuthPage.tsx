@@ -10,8 +10,6 @@ interface AuthPageProps {
 
 const ALLOWED_RETURN_PREFIXES = [
   '/dashboard',
-  '/reminders',
-  '/profile',
   '/sub/',
   '/subscription/',
   '/guides',
@@ -94,13 +92,6 @@ export function AuthPage({ onNavigate }: AuthPageProps) {
               className="liquid-glass-cta rounded-[14px] px-5 py-3 text-[15px] font-medium text-white cursor-pointer"
             >
               Go to Dashboard
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/profile')}
-              className="liquid-glass-btn-subtle rounded-[14px] px-5 py-3 text-[15px] font-medium text-black cursor-pointer"
-            >
-              Profile
             </button>
           </div>
         </div>

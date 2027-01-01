@@ -323,7 +323,13 @@ function readStore(): LocalStoreData {
       displayName: sanitizeText(String(profObj.displayName || ''), 80),
       email: '',
       currency: isCurrencyCode(profObj.currency) ? profObj.currency : 'INR',
-      monthlyBudget: Math.max(0, Math.min(1000000, Number(profObj.monthlyBudget) || 5000)),
+      monthlyBudget:
+        profObj.monthlyBudget !== undefined &&
+        profObj.monthlyBudget !== null &&
+        profObj.monthlyBudget !== '' &&
+        Number.isFinite(Number(profObj.monthlyBudget))
+          ? Math.max(0, Math.min(1000000, Number(profObj.monthlyBudget)))
+          : 5000,
     };
 
     const subscriptions = Array.isArray(parsed.subscriptions)

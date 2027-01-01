@@ -1,4 +1,4 @@
-import { CalendarPlus, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { DatePill } from './DatePill';
@@ -20,7 +20,7 @@ const BTN_SUBTLE =
 const BTN_PRIMARY =
   'liquid-glass-cta inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white cursor-pointer disabled:opacity-50';
 
-export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCardProps) {
+export function PaymentCalendarCard({ className = '' }: PaymentCalendarCardProps) {
   const { dataLoading, dataError, profile, reminders, subscriptions, refreshUserData } = useAuth();
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -255,20 +255,10 @@ export function PaymentCalendarCard({ onAdd, className = '' }: PaymentCalendarCa
               </button>
             </li>
           ) : subscriptions.length === 0 ? (
-            <li className="py-4 flex flex-wrap items-center justify-between gap-4">
+            <li className="py-4">
               <p className="text-[14px] text-black/75">
-                No subscriptions yet. Add your plans to see upcoming charge dates on the calendar.
+                No subscriptions yet. Add your plans above to see upcoming charge dates on the calendar.
               </p>
-              {onAdd && (
-                <button
-                  type="button"
-                  onClick={() => onAdd('')}
-                  className={BTN_SUBTLE}
-                >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Add a plan</span>
-                </button>
-              )}
             </li>
           ) : visibleEvents.length === 0 ? (
             <li className="text-[14px] text-black/70 py-3">

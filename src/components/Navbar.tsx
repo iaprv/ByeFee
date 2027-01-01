@@ -25,9 +25,7 @@ function resolveActiveNavIndex(): number {
       hash.startsWith('#/dashboard') ||
       hash.startsWith('#/calendar') ||
       hash === '#calendar' ||
-      hash.startsWith('#/sub/') ||
-      hash.startsWith('#/reminders') ||
-      hash.startsWith('#/profile')
+      hash.startsWith('#/sub/')
     ) {
       return 0;
     }
@@ -41,9 +39,7 @@ function resolveActiveNavIndex(): number {
   if (
     path.startsWith('/dashboard') ||
     path.startsWith('/calendar') ||
-    path.startsWith('/sub/') ||
-    path.startsWith('/reminders') ||
-    path.startsWith('/profile')
+    path.startsWith('/sub/')
   ) {
     return 0;
   }
@@ -107,11 +103,11 @@ export function Navbar() {
   }, [menuOpen]);
 
   return (
-    <div className="sticky top-[max(12px,env(safe-area-inset-top))] sm:top-[20px] z-50 w-full pl-[62px] pr-[62px] sm:pl-[198px] sm:pr-[82px] lg:pl-[204px] lg:pr-[92px] pointer-events-none">
+    <div className="sticky top-[max(12px,env(safe-area-inset-top))] sm:top-[20px] z-50 w-full pl-[56px] pr-[56px] sm:pl-[82px] sm:pr-[82px] lg:pl-[92px] lg:pr-[92px] pointer-events-none">
       <div className="w-fit max-w-full mx-auto relative pointer-events-auto">
         <header
           data-scrolled={scrolled ? 'true' : 'false'}
-          className="liquid-glass-nav w-fit max-w-full h-[42px] sm:h-[46px] rounded-full pl-3.5 pr-1.5 sm:pl-4 sm:pr-1.5 flex items-center gap-2 sm:gap-3"
+          className="liquid-glass-nav w-fit max-w-full h-[42px] sm:h-[46px] rounded-full pl-2.5 pr-1 sm:pl-4 sm:pr-1.5 flex items-center gap-1.5 sm:gap-3"
         >
           <a
             href="/"
@@ -122,7 +118,7 @@ export function Navbar() {
             aria-label="ByeFee Home"
             className="inline-flex items-center shrink-0 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black rounded-sm"
           >
-            <ByeFeeLogo className="h-[17px] sm:h-[19px]" />
+            <ByeFeeLogo className="h-[15px] sm:h-[19px]" />
           </a>
 
           <div className="hidden lg:flex items-center min-w-0">
@@ -139,8 +135,10 @@ export function Navbar() {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <PWAInstallButton variant="nav" />
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <span className="hidden sm:inline-flex">
+              <PWAInstallButton variant="nav" />
+            </span>
 
             <LinkButton
               href={user ? '/dashboard' : '/auth'}
@@ -155,7 +153,7 @@ export function Navbar() {
               onMouseEnter={() => prefetchRoute(user ? '/dashboard' : '/auth')}
               onFocus={() => prefetchRoute(user ? '/dashboard' : '/auth')}
               iconClassName="size-3 shrink-0"
-              className="inline-flex items-center justify-center rounded-full min-h-0 h-[30px] sm:h-[32px] px-3 sm:px-3.5 gap-1.5 text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black whitespace-nowrap"
+              className="inline-flex items-center justify-center rounded-full min-h-0 h-[30px] sm:h-[32px] px-2.5 sm:px-3.5 max-w-[82px] sm:max-w-none overflow-hidden gap-1 sm:gap-1.5 text-[11.5px] sm:text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black whitespace-nowrap"
             />
 
             <button
@@ -163,7 +161,7 @@ export function Navbar() {
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="lg:hidden inline-flex items-center justify-center w-[30px] h-[30px] sm:w-8 sm:h-8 rounded-full border border-black/15 text-black hover:bg-black/[0.06] cursor-pointer transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-[30px] h-[30px] sm:w-8 sm:h-8 rounded-full border border-black/15 text-black hover:bg-black/[0.06] cursor-pointer transition-colors shrink-0"
             >
               {menuOpen ? <X className="w-4 h-4" aria-hidden="true" /> : <Menu className="w-4 h-4" aria-hidden="true" />}
             </button>
@@ -197,6 +195,9 @@ export function Navbar() {
                 );
               })}
             </ul>
+            <div className="sm:hidden mt-2 pt-2 border-t border-black/10 empty:hidden">
+              <PWAInstallButton variant="card" />
+            </div>
           </nav>
         )}
       </div>

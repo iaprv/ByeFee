@@ -2,7 +2,7 @@ import { ByeFeeLogo } from './ByeFeeLogo';
 
 export function Footer() {
   return (
-    <footer className="max-w-[1600px] mx-auto px-6 sm:px-10 lg:px-16 xl:px-24 pt-12 pb-14 border-t border-black/[0.08]">
+    <footer className="max-w-[1600px] mx-auto px-6 sm:px-10 lg:px-16 xl:px-24 pt-12 pb-24 sm:pb-24 border-t border-black/[0.08]">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-8">
         <div>
           <a

@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   calculateNextChargeDate,
   findPlatformPlans,
@@ -90,7 +91,18 @@ function getPayViaLabel(opt: PayViaMethod): string {
 
 export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscriptionModalProps) {
   const { user, isLocalMode, profile, subscriptions, refreshUserData } = useAuth();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const selectedSurfaceStyle: React.CSSProperties = isDark
+    ? { backgroundColor: '#ffffff', borderColor: '#ffffff', color: '#000000' }
+    : { backgroundColor: '#000000', borderColor: '#000000', color: '#ffffff' };
+  const unselectedSurfaceStyle: React.CSSProperties = isDark
+    ? { backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.24)', color: '#ffffff' }
+    : { backgroundColor: '#ffffff', borderColor: 'rgba(0,0,0,0.2)', color: '#000000' };
+  const selectedSubTextColor = isDark ? 'rgba(0,0,0,0.82)' : 'rgba(255,255,255,0.88)';
+  const unselectedSubTextColor = isDark ? 'rgba(255,255,255,0.78)' : 'rgba(0,0,0,0.72)';
 
   const todayIso = useMemo(() => getDeviceLocalTodayIso(), []);
   const defaultTrialEndIso = useMemo(() => addLocalDaysIso(todayIso, 7), [todayIso]);
@@ -615,8 +627,18 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
       title="Add a subscription"
       onClose={onClose}
       onBeforeClose={handleBeforeClose}
+      flush
     >
-      <form noValidate onSubmit={handleSubmit} className="space-y-5 text-[16px] text-black">
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        className="flex flex-col min-h-0 flex-1 text-[16px] text-black"
+      >
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 pt-3.5 space-y-4 ${
+            dateMode === 'pick' ? 'pb-12' : 'pb-5'
+          }`}
+        >
         {atLimit && (
           <div
             role="alert"
@@ -645,11 +667,8 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleSelectPopularApp(app.name, app.category)}
-                  className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-[13.5px] font-medium cursor-pointer transition-colors ${
-                    selected
-                      ? 'bg-black text-white border-black'
-                      : 'bg-white text-black border-black/20 hover:border-black'
-                  }`}
+                  style={selected ? selectedSurfaceStyle : unselectedSurfaceStyle}
+                  className="min-h-[44px] rounded-[11px] border px-3 py-2 text-[13.5px] font-medium cursor-pointer transition-opacity hover:opacity-90"
                 >
                   {app.name}
                 </button>
@@ -659,11 +678,8 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
               type="button"
               aria-pressed={isOtherApp}
               onClick={handleSelectOtherApp}
-              className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-[13.5px] font-medium cursor-pointer transition-colors ${
-                isOtherApp
-                  ? 'bg-black text-white border-black'
-                  : 'bg-white text-black border-black/20 hover:border-black'
-              }`}
+              style={isOtherApp ? selectedSurfaceStyle : unselectedSurfaceStyle}
+              className="min-h-[44px] rounded-[11px] border px-3 py-2 text-[13.5px] font-medium cursor-pointer transition-opacity hover:opacity-90"
             >
               Other
             </button>
@@ -715,22 +731,26 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                     type="button"
                     aria-pressed={selected}
                     onClick={() => handleSelectPlan(opt)}
-                    className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-left cursor-pointer transition-colors ${
-                      selected
-                        ? 'bg-black text-white border-black'
-                        : 'bg-white text-black border-black/20 hover:border-black'
-                    }`}
+                    style={selected ? selectedSurfaceStyle : unselectedSurfaceStyle}
+                    className="min-h-[44px] rounded-[11px] border px-3 py-2 text-left cursor-pointer transition-opacity hover:opacity-95"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[14px]">{opt.label}</span>
-                      <span className="font-mono font-bold text-[14px] tabular-nums">
+                      <span
+                        className="font-semibold text-[14px]"
+                        style={{ color: selected ? selectedSurfaceStyle.color : unselectedSurfaceStyle.color }}
+                      >
+                        {opt.label}
+                      </span>
+                      <span
+                        className="font-mono font-bold text-[14px] tabular-nums shrink-0"
+                        style={{ color: selected ? selectedSurfaceStyle.color : unselectedSurfaceStyle.color }}
+                      >
                         ₹{opt.amount.toLocaleString('en-IN')}
                       </span>
                     </div>
                     <p
-                      className={`text-[12px] mt-0.5 ${
-                        selected ? 'text-white/80' : 'text-black/70'
-                      }`}
+                      className="text-[12px] mt-0.5 leading-[1.35]"
+                      style={{ color: selected ? selectedSubTextColor : unselectedSubTextColor }}
                     >
                       {opt.summary}
                     </p>
@@ -741,17 +761,18 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                 type="button"
                 aria-pressed={customPriceMode}
                 onClick={handleSelectCustomPrice}
-                className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-left cursor-pointer transition-colors ${
-                  customPriceMode
-                    ? 'bg-black text-white border-black'
-                    : 'bg-white text-black border-black/20 hover:border-black'
-                }`}
+                style={customPriceMode ? selectedSurfaceStyle : unselectedSurfaceStyle}
+                className="min-h-[44px] rounded-[11px] border px-3 py-2 text-left cursor-pointer transition-opacity hover:opacity-95"
               >
-                <span className="font-semibold text-[14px]">My price is different</span>
+                <span
+                  className="font-semibold text-[14px]"
+                  style={{ color: customPriceMode ? selectedSurfaceStyle.color : unselectedSurfaceStyle.color }}
+                >
+                  My price is different
+                </span>
                 <p
-                  className={`text-[12px] mt-0.5 ${
-                    customPriceMode ? 'text-white/80' : 'text-black/70'
-                  }`}
+                  className="text-[12px] mt-0.5 leading-[1.35]"
+                  style={{ color: customPriceMode ? selectedSubTextColor : unselectedSubTextColor }}
                 >
                   Enter your own price
                 </p>
@@ -811,11 +832,8 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                   setPurchaseDate(todayIso);
                   clearError('purchaseDate');
                 }}
-                className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-[14px] font-medium cursor-pointer transition-colors ${
-                  dateMode === 'today'
-                    ? 'bg-black text-white border-black'
-                    : 'bg-white text-black border-black/20 hover:border-black'
-                }`}
+                style={dateMode === 'today' ? selectedSurfaceStyle : unselectedSurfaceStyle}
+                className="min-h-[44px] rounded-[11px] border px-3 py-2 text-[14px] font-medium cursor-pointer transition-opacity hover:opacity-90"
               >
                 Today
               </button>
@@ -826,11 +844,8 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
                   setDateMode('pick');
                   clearError('purchaseDate');
                 }}
-                className={`min-h-[44px] rounded-[11px] border px-3 py-2 text-[14px] font-medium cursor-pointer transition-colors ${
-                  dateMode === 'pick'
-                    ? 'bg-black text-white border-black'
-                    : 'bg-white text-black border-black/20 hover:border-black'
-                }`}
+                style={dateMode === 'pick' ? selectedSurfaceStyle : unselectedSurfaceStyle}
+                className="min-h-[44px] rounded-[11px] border px-3 py-2 text-[14px] font-medium cursor-pointer transition-opacity hover:opacity-90"
               >
                 Pick a date
               </button>
@@ -1169,43 +1184,45 @@ export function AddSubscriptionModal({ initialName = '', onClose }: AddSubscript
           </div>
         )}
 
-        <div className="sticky bottom-0 -mx-5 sm:-mx-7 -mb-5 sm:-mb-7 px-5 sm:px-7 pt-3 pb-4 sm:pb-5 bg-white border-t border-black/10">
+        </div>
+
+        <div className="shrink-0 px-4 sm:px-6 py-2.5 pb-[max(10px,env(safe-area-inset-bottom))] bg-white border-t border-black/10">
           {confirmDiscard ? (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
-              <p className="font-semibold text-[15px] text-black">Discard this?</p>
-              <div className="flex items-center gap-2">
+            <div role="alert" className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-[14px] text-black shrink-0">Discard this?</p>
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setConfirmDiscard(false)}
-                  className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[14px] font-medium text-black cursor-pointer"
+                  className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-3 text-[13px] font-medium text-black cursor-pointer whitespace-nowrap"
                 >
                   Keep editing
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="liquid-glass-cta min-h-[44px] inline-flex items-center justify-center rounded-full px-5 text-[14px] font-medium cursor-pointer"
+                  className="liquid-glass-cta min-h-[44px] inline-flex items-center justify-center rounded-full px-4 text-[13px] font-medium cursor-pointer whitespace-nowrap"
                 >
                   Discard
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => {
                   if (handleBeforeClose()) onClose();
                 }}
-                className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-full px-5 text-[14px] font-medium text-black cursor-pointer"
+                className="liquid-glass-btn-subtle min-h-[44px] shrink-0 inline-flex items-center justify-center rounded-full px-4 text-[13.5px] font-medium text-black cursor-pointer whitespace-nowrap"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={atLimit || saving || scanning || (fromScreenshot && !confirmedShot)}
-                className="liquid-glass-cta min-h-[48px] inline-flex items-center justify-center rounded-full px-6 text-[16px] font-medium cursor-pointer disabled:opacity-60"
+                className="liquid-glass-cta min-h-[44px] flex-1 min-w-0 inline-flex items-center justify-center rounded-full px-3 sm:px-5 text-[13.5px] sm:text-[14.5px] font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 {saving ? 'Saving…' : 'Show my cancel date'}
               </button>

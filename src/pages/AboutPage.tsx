@@ -1,4 +1,4 @@
-import { BellRing, CalendarClock, ShieldCheck, Wallet } from 'lucide-react';
+import { BellRing, CalendarClock, Instagram, Linkedin, ShieldCheck, Wallet } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import LinkButton from '@/components/ui/link-button';
 import { ByeFeeLogo } from '../components/ByeFeeLogo';
@@ -54,13 +54,13 @@ export function AboutPage() {
           <div className="flex md:flex-col items-center md:items-start gap-4">
             <div className="apoorv-pfp-frame w-20 h-20 sm:w-24 sm:h-24 rounded-[22px] overflow-hidden flex items-center justify-center shrink-0">
               <img
-                src="/assets/founder-doodle.webp"
+                src="/assets/creator-avatar.webp"
                 alt="Apoorv Singh"
                 width={96}
                 height={96}
                 loading="lazy"
                 decoding="async"
-                className="apoorv-pfp-img w-full h-full object-cover object-center scale-[2.25] select-none pointer-events-none"
+                className="w-full h-full object-cover object-center select-none pointer-events-none"
                 draggable={false}
               />
             </div>
@@ -73,6 +73,28 @@ export function AboutPage() {
               </p>
               <div className="mt-3 hidden md:block">
                 <ByeFeeLogo className="h-[18px]" />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href="https://www.instagram.com/iaprv/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Connect with Apoorv Singh on Instagram @iaprv"
+                  className="liquid-glass-btn-subtle inline-flex items-center gap-1.5 rounded-full px-3 h-9 text-[12.5px] font-medium text-black whitespace-nowrap"
+                >
+                  <Instagram className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>@iaprv</span>
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/iaprv"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Connect with Apoorv Singh on LinkedIn"
+                  className="liquid-glass-btn-subtle inline-flex items-center gap-1.5 rounded-full px-3 h-9 text-[12.5px] font-medium text-black whitespace-nowrap"
+                >
+                  <Linkedin className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>LinkedIn</span>
+                </a>
               </div>
             </div>
           </div>

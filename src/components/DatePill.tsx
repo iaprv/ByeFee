@@ -63,7 +63,6 @@ export interface DatePillProps {
 const PANEL_WIDTH = 300;
 const ROW_HEIGHT = 38;
 const PANEL_PAD_X = 12;
-const CELL_WIDTH = (PANEL_WIDTH - PANEL_PAD_X * 2) / 7;
 const DISC_SIZE = 34;
 const HEADER_HEIGHT = 56;
 const WEEKDAY_HEIGHT = 24;
@@ -121,8 +120,10 @@ export function DatePill({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pillRef = useRef<HTMLButtonElement | null>(null);
+  const gridInnerRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const shellTimerRef = useRef<number | null>(null);
+  const shellRafRef = useRef<number | null>(null);
   const turnRef = useRef(0);
 
   const [isOpen, setIsOpen] = useState(false);
@@ -131,6 +132,7 @@ export function DatePill({
   const [shown, setShown] = useState<Date>(() => value);
   const [month, setMonth] = useState<Date>(() => new Date(value.getFullYear(), value.getMonth(), 1));
   const [pillSize, setPillSize] = useState({ width: 146, height: 44 });
+  const [gridInnerWidth, setGridInnerWidth] = useState(PANEL_WIDTH - PANEL_PAD_X * 2);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [pressed, setPressed] = useState(false);
 
@@ -182,6 +184,10 @@ export function DatePill({
       window.clearTimeout(shellTimerRef.current);
       shellTimerRef.current = null;
     }
+    if (shellRafRef.current !== null) {
+      window.cancelAnimationFrame(shellRafRef.current);
+      shellRafRef.current = null;
+    }
   };
 
   useEffect(() => clearTimers, []);
@@ -189,11 +195,18 @@ export function DatePill({
   const grow = useCallback(() => {
     const myTurn = ++turnRef.current;
     setPresent(true);
-    if (shellTimerRef.current !== null) window.clearTimeout(shellTimerRef.current);
-    shellTimerRef.current = window.setTimeout(() => {
+    if (shellTimerRef.current !== null) {
+      window.clearTimeout(shellTimerRef.current);
+      shellTimerRef.current = null;
+    }
+    if (shellRafRef.current !== null) {
+      window.cancelAnimationFrame(shellRafRef.current);
+    }
+    shellRafRef.current = window.requestAnimationFrame(() => {
+      shellRafRef.current = null;
       if (turnRef.current !== myTurn) return;
       setOut(true);
-    }, 18);
+    });
   }, []);
 
   const drain = useCallback(() => {
@@ -259,6 +272,22 @@ export function DatePill({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [isOpen, closeMenu]);
+
+  // Measure the inner 7-column grid width so the active disc slides via pure GPU translate3d.
+  useEffect(() => {
+    if (!present) return;
+    const el = gridInnerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setGridInnerWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [present]);
 
   const year = month.getFullYear();
   const monthIdx = month.getMonth();
@@ -449,8 +478,8 @@ export function DatePill({
               backgroundColor: panelBg,
               border: `1px solid ${panelBorder}`,
               boxShadow: panelShadow,
-              backdropFilter: 'blur(26px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(26px) saturate(180%)',
+              backdropFilter: 'blur(18px) saturate(160%)',
+              WebkitBackdropFilter: 'blur(18px) saturate(160%)',
               borderRadius: '22px',
               transform: reduceMotion
                 ? `scale(${out ? 1 : 0.96})`
@@ -473,10 +502,10 @@ export function DatePill({
             style={{
               width: '100%',
               opacity: out ? 1 : 0,
-              filter: reduceMotion ? 'none' : out ? 'blur(0px)' : 'blur(4px)',
+              transform: reduceMotion ? 'none' : out ? 'translate3d(0, 0, 0)' : 'translate3d(0, -6px, 0)',
               transition: out
-                ? 'opacity 240ms ease-out 70ms, filter 240ms ease-out 70ms'
-                : 'opacity 110ms ease-out, filter 110ms ease-out',
+                ? 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms, transform 280ms cubic-bezier(0.22, 1, 0.36, 1) 30ms'
+                : 'opacity 100ms ease-out, transform 120ms ease-out',
             }}
             className="flex flex-col"
           >
@@ -544,24 +573,30 @@ export function DatePill({
               className="relative shrink-0"
             >
               <div
+                ref={gridInnerRef}
                 style={{ height: `${rows * ROW_HEIGHT}px`, minHeight: `${gridHeight - HEADER_HEIGHT - WEEKDAY_HEIGHT - PANEL_PAD_BOTTOM}px` }}
                 className="relative w-full"
               >
-                {discCell >= 0 && (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: `${DISC_SIZE}px`,
-                      height: `${DISC_SIZE}px`,
-                      backgroundColor: resolvedAccent,
-                      transform: `translate3d(${(discCell % 7) * CELL_WIDTH + (CELL_WIDTH - DISC_SIZE) / 2}px, ${Math.floor(discCell / 7) * ROW_HEIGHT + 2}px, 0)`,
-                      transition: reduceMotion
-                        ? 'none'
-                        : 'transform 320ms cubic-bezier(0.22, 1.25, 0.36, 1)',
-                    }}
-                    className="pointer-events-none absolute top-0 left-0 rounded-full"
-                  />
-                )}
+                {discCell >= 0 && (() => {
+                  const colWidth = gridInnerWidth / 7;
+                  const discX = (discCell % 7) * colWidth + (colWidth - DISC_SIZE) / 2;
+                  const discY = Math.floor(discCell / 7) * ROW_HEIGHT + 2;
+                  return (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: `${DISC_SIZE}px`,
+                        height: `${DISC_SIZE}px`,
+                        backgroundColor: resolvedAccent,
+                        transform: `translate3d(${discX.toFixed(2)}px, ${discY}px, 0)`,
+                        transition: reduceMotion
+                          ? 'none'
+                          : 'transform 300ms cubic-bezier(0.22, 1.2, 0.36, 1)',
+                      }}
+                      className="pointer-events-none absolute top-0 left-0 rounded-full will-change-transform"
+                    />
+                  );
+                })()}
 
                 {days.map((day, idx) => {
                   const cell = lead + idx;
@@ -586,9 +621,10 @@ export function DatePill({
                       })}
                       aria-pressed={chosen}
                       style={{
-                        width: `${CELL_WIDTH}px`,
+                        left: `${(col / 7) * 100}%`,
+                        width: 'calc(100% / 7)',
                         height: `${ROW_HEIGHT}px`,
-                        transform: `translate3d(${col * CELL_WIDTH}px, ${row * ROW_HEIGHT}px, 0)`,
+                        transform: `translate3d(0, ${row * ROW_HEIGHT}px, 0)`,
                         color: chosen
                           ? resolvedOnAccent
                           : !allowed
@@ -597,7 +633,7 @@ export function DatePill({
                               ? todayInk
                               : ink,
                       }}
-                      className={`absolute top-0 left-0 flex flex-col items-center justify-center font-mono text-[13.5px] font-medium tabular-nums cursor-pointer disabled:cursor-not-allowed transition-colors duration-200 active:scale-[0.92] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black rounded-full ${
+                      className={`absolute top-0 flex flex-col items-center justify-center font-mono text-[13.5px] font-medium tabular-nums cursor-pointer disabled:cursor-not-allowed transition-colors duration-200 active:scale-[0.92] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black rounded-full ${
                         isToday && !chosen ? 'underline underline-offset-2 font-semibold' : ''
                       }`}
                     >

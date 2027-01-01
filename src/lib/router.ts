@@ -58,12 +58,10 @@ export function isAppDashboardPath(pathname: string, hash: string): boolean {
   return (
     path.startsWith('/dashboard') ||
     path.startsWith('/calendar') ||
-    path.startsWith('/reminders') ||
     path.startsWith('/sub/') ||
     path.startsWith('/subscription/') ||
     h.startsWith('#/dashboard') ||
     h.startsWith('#/calendar') ||
-    h.startsWith('#/reminders') ||
     h.startsWith('#/sub/') ||
     h.startsWith('#/subscription/')
   );
@@ -77,10 +75,6 @@ export function getStaticPageTitle(page: string): string {
       return 'My list — ByeFee';
     case 'calendar':
       return 'My list — ByeFee';
-    case 'reminders':
-      return 'Reminders — ByeFee';
-    case 'profile':
-      return 'Profile & Settings — ByeFee';
     case 'guides':
       return 'Cancel Guides — ByeFee';
     case 'about':

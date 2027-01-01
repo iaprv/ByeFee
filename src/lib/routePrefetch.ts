@@ -2,8 +2,6 @@ import type { ComponentType } from 'react';
 
 export type LazyPageKey =
   | 'dashboard'
-  | 'reminders'
-  | 'profile'
   | 'guides'
   | 'guideDetail'
   | 'privacy'
@@ -22,8 +20,6 @@ export type LazyPageKey =
 // App.tsx to preload a page's module BEFORE swapping the view.
 const ROUTE_LOADERS: Record<LazyPageKey, () => Promise<{ default: ComponentType<any> }>> = {
   dashboard: () => import('../pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
-  reminders: () => import('../pages/RemindersPage').then((m) => ({ default: m.RemindersPage })),
-  profile: () => import('../pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
   guides: () => import('../pages/GuidesPage').then((m) => ({ default: m.GuidesPage })),
   guideDetail: () =>
     import('../pages/GuideDetailPage').then((m) => ({ default: m.GuideDetailPage })),
@@ -41,7 +37,16 @@ const ROUTE_LOADERS: Record<LazyPageKey, () => Promise<{ default: ComponentType<
   notfound: () => import('../pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 };
 
-const IDLE_PREFETCH_ORDER: LazyPageKey[] = [];
+const IDLE_PREFETCH_ORDER: LazyPageKey[] = [
+  'dashboard',
+  'guides',
+  'faq',
+  'pricing',
+  'about',
+  'auth',
+  'contact',
+  'guideDetail',
+];
 
 interface NetworkInfo {
   saveData?: boolean;
@@ -152,9 +157,13 @@ export function scheduleIdlePrefetch(): () => void {
     while (idx < IDLE_PREFETCH_ORDER.length) {
       const key = IDLE_PREFETCH_ORDER[idx++];
       if (loadedComponents.has(key) || inflightLoads.has(key)) continue;
-      void loadRouteComponent(key).catch(() => {
-        // Ignore background prefetch errors.
-      });
+      void loadRouteComponent(key)
+        .catch(() => {
+          // Ignore background prefetch errors.
+        })
+        .finally(() => {
+          if (!cancelled) requestIdle(pumpNext);
+        });
       return;
     }
   };
@@ -163,7 +172,7 @@ export function scheduleIdlePrefetch(): () => void {
     if (cancelled) return;
     timerHandle = window.setTimeout(() => {
       if (!cancelled) requestIdle(pumpNext);
-    }, 1500);
+    }, 700);
   };
 
   if (document.readyState === 'complete') {

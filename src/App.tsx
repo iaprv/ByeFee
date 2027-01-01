@@ -1,7 +1,8 @@
 import { type ComponentType, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppSectionKey, AppSectionTabs } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FeedbackMotionCard } from './components/FeedbackMotionCard';
 import { Footer } from './components/Footer';
+import { LogoIntro } from './components/LogoIntro';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { QuickNavFab } from './components/QuickNavFab';
@@ -83,8 +84,6 @@ function parseHashRoute(hash: string): RouteState {
     if (parts.length === 1) {
       switch (head) {
         case 'dashboard':
-        case 'reminders':
-        case 'profile':
         case 'guides':
         case 'privacy':
         case 'terms':
@@ -175,8 +174,6 @@ function parseCleanPathRoute(pathname: string): RouteState {
   if (parts.length === 1) {
     switch (head) {
       case 'dashboard':
-      case 'reminders':
-      case 'profile':
       case 'guides':
       case 'privacy':
       case 'terms':
@@ -266,12 +263,6 @@ function getInitialNavSnapshot(): HistoryNavSnapshot {
   return { hash, entryId, isTraversal: false };
 }
 
-function getAppSection(page: PageKey): AppSectionKey | null {
-  if (page === 'dashboard' || page === 'sub') return 'dashboard';
-  if (page === 'reminders') return 'reminders';
-  if (page === 'profile') return 'profile';
-  return null;
-}
 
 function resolvePageComponent(page: PageKey): ComponentType<any> | null {
   if (page === 'home') return HomePage;
@@ -640,7 +631,6 @@ function AppContent() {
   };
 
   const { page, id } = displayedRoute;
-  const appSection = getAppSection(page);
   const displayedKey = getRouteKey(displayedRoute);
   const ActiveComponent = loadedComponent;
 
@@ -707,7 +697,6 @@ function AppContent() {
         <Navbar />
 
         <main className="min-h-[100dvh]">
-          {appSection && <AppSectionTabs active={appSection} onAdd={() => openAddModal('')} />}
           <div key={`${displayedKey}:${retryCount}`}>
             {renderPage()}
           </div>
@@ -727,8 +716,12 @@ function AppContent() {
 
       <TopDatePill showMiniCard={page === 'home'} />
       <ThemeToggle />
-      <QuickNavFab />
+      {page === 'home' && <FeedbackMotionCard />}
+      {!(page === 'home' || page === 'dashboard' || page === 'pricing') && (
+        <QuickNavFab />
+      )}
       <OfflineIndicator />
+      <LogoIntro />
     </div>
   );
 }

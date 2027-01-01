@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { FeedbackMotionCard } from '../components/FeedbackMotionCard';
 import { HowToUseSection } from '../components/HowToUseSection';
 import LinkButton from '@/components/ui/link-button';
 import { useAuth } from '../context/AuthContext';
@@ -143,6 +144,7 @@ export function HomePage({ onAdd }: HomePageProps) {
       </section>
 
       <HowToUseSection />
+      <FeedbackMotionCard inline />
     </>
   );
 }

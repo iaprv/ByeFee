@@ -186,11 +186,12 @@ function drawSavingsCard(
   ctx.fillText(formatDisplayDate(getTodayIso()), CARD_WIDTH - 108, CARD_HEIGHT - 124);
 }
 
-export function SavingsCardModal({
-  subscriptions,
-  currency,
-  onClose,
-}: SavingsCardModalProps) {
+interface SavingsCardPanelProps {
+  subscriptions: Subscription[];
+  currency: CurrencyCode;
+}
+
+export function SavingsCardPanel({ subscriptions, currency }: SavingsCardPanelProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [showAppNames, setShowAppNames] = useState(false); // Hidden by default!
   const [statusMsg, setStatusMsg] = useState('');
@@ -278,75 +279,94 @@ export function SavingsCardModal({
     }, 'image/png');
   };
 
+  if (!hasRealSavings) {
+    return (
+      <div className="liquid-glass-card rounded-[20px] p-5 sm:p-6 space-y-2 text-[14px] leading-[1.6] text-black">
+        <h3 className="font-display font-bold text-[18px] text-black">Savings card</h3>
+        <p className="text-black/75">
+          Saved by cancelling:{' '}
+          <span className="font-mono font-semibold text-black">
+            {formatMoney(0, currency)}/year
+          </span>
+          . Mark a subscription or free trial as cancelled to build your shareable savings card from real cancelled entries.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="liquid-glass-card rounded-[20px] p-5 sm:p-7 space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h3 className="font-display font-bold text-[18px] sm:text-[20px] text-black">
+            Savings card
+          </h3>
+          <p className="text-[12.5px] text-black/65 mt-0.5">
+            Drawn in your browser from your real cancelled plans. Nothing is uploaded.
+          </p>
+        </div>
+        <p className="font-mono font-bold text-[18px] sm:text-[20px] text-black tabular-nums">
+          {formatMoney(totals.saved, currency)}/year
+        </p>
+      </div>
+
+      <label className="flex items-center gap-2.5 text-[14px] text-black cursor-pointer">
+        <input
+          type="checkbox"
+          checked={showAppNames}
+          onChange={(e) => {
+            setShowAppNames(e.target.checked);
+            setStatusMsg('');
+          }}
+          className="accent-black w-4 h-4 rounded shrink-0"
+        />
+        <span>Show cancelled app names (hidden by default)</span>
+      </label>
+
+      <div className="overflow-hidden rounded-[16px] border border-black/15 bg-[#FFFFFF] max-w-md">
+        <canvas
+          ref={canvasRef}
+          aria-label={`Savings card showing ${formatMoney(totals.saved, currency)} saved per year across ${cancelledSubs.length} cancelled plans${showAppNames ? '' : ', app names hidden'}`}
+          className="block w-full h-auto max-h-[52vh] object-contain mx-auto"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full">
+        <button
+          type="button"
+          onClick={handleDownload}
+          className="liquid-glass-cta min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[13.5px] font-medium text-white cursor-pointer"
+        >
+          <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Download PNG</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleShare()}
+          className="liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[13.5px] font-medium text-black cursor-pointer"
+        >
+          <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Share</span>
+        </button>
+      </div>
+
+      {statusMsg && (
+        <p role="status" className="text-[13px] font-medium text-black">
+          {statusMsg}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SavingsCardModal({
+  subscriptions,
+  currency,
+  onClose,
+}: SavingsCardModalProps) {
   return (
     <ModalDialog title="Shareable savings card" onClose={onClose}>
-      {!hasRealSavings ? (
-        <div className="space-y-4 text-[14px] leading-[1.6] text-black">
-          <p>
-            Your savings card uses <strong>real cancelled plans only</strong>. Mark at least one
-            subscription or free trial as cancelled on your Dashboard to generate a card.
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            className="liquid-glass-btn-subtle inline-flex items-center justify-center rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer"
-          >
-            Close
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <p className="text-[13px] text-black">
-            Drawn right in your browser from your real cancelled plans. Nothing is uploaded.
-          </p>
-
-          <label className="flex items-center gap-2.5 text-[14px] text-black cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showAppNames}
-              onChange={(e) => {
-                setShowAppNames(e.target.checked);
-                setStatusMsg('');
-              }}
-              className="accent-black w-4 h-4 rounded"
-            />
-            <span>Show cancelled app names (hidden by default)</span>
-          </label>
-
-          <div className="overflow-hidden rounded-[16px] border border-black/15 bg-[#FFFFFF]">
-            <canvas
-              ref={canvasRef}
-              aria-label={`Savings card showing ${formatMoney(totals.saved, currency)} saved per year across ${cancelledSubs.length} cancelled plans${showAppNames ? '' : ', app names hidden'}`}
-              className="block w-full h-auto max-h-[56vh] object-contain mx-auto"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="liquid-glass-cta inline-flex items-center justify-center gap-2 rounded-[14px] px-5 py-2.5 text-[14px] font-medium text-white cursor-pointer"
-            >
-              <Download className="w-4 h-4" aria-hidden="true" />
-              Download PNG
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleShare()}
-              className="liquid-glass-btn-subtle inline-flex items-center justify-center gap-2 rounded-[12px] px-4 py-2.5 text-[14px] font-medium text-black cursor-pointer"
-            >
-              <Share2 className="w-4 h-4" aria-hidden="true" />
-              Share
-            </button>
-          </div>
-
-          {statusMsg && (
-            <p role="status" className="text-[13px] font-medium text-black">
-              {statusMsg}
-            </p>
-          )}
-        </div>
-      )}
+      <SavingsCardPanel subscriptions={subscriptions} currency={currency} />
     </ModalDialog>
   );
 }

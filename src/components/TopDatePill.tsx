@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { formatMoney, getOccurrencesInMonth, getTodayStart } from '../types';
 import { DatePill } from './DatePill';
-import { UpcomingFlipCard } from './UpcomingFlipCard';
+import { UpcomingSwipeDeck } from './UpcomingSwipeDeck';
 
 interface TopDatePillProps {
   /** Shows the mini flip card directly underneath the calendar pill on the home page. */
@@ -89,7 +89,7 @@ export function TopDatePill({ showMiniCard = false }: TopDatePillProps) {
             </a>
           </div>
         }
-        belowPanel={<UpcomingFlipCard compact windowDays={5} />}
+        belowPanel={<UpcomingSwipeDeck compact windowDays={5} />}
       />
 
       {showMiniCard && (
@@ -99,7 +99,7 @@ export function TopDatePill({ showMiniCard = false }: TopDatePillProps) {
             hideMiniCard ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
-          <UpcomingFlipCard mini windowDays={5} />
+          <UpcomingSwipeDeck mini windowDays={5} />
         </div>
       )}
     </div>

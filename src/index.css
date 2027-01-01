@@ -140,8 +140,12 @@ html[data-theme='dark'] {
     font-family: var(--font-body);
     background-color: var(--bg-page);
     color: var(--fg-page);
-    color-scheme: light;
+    color-scheme: dark;
     text-rendering: optimizeLegibility;
+  }
+
+  html:not([data-theme='dark']) {
+    color-scheme: light;
   }
 
   body {
@@ -196,24 +200,15 @@ html[data-theme='dark'] .byefee-logo {
   filter: invert(1);
 }
 
-/* Founder doodle avatar adaptive styling */
+/* Creator profile avatar frame */
 .apoorv-pfp-frame {
-  background-color: #facc15;
-  border: 2px solid #000000;
-}
-
-.apoorv-pfp-img {
-  mix-blend-mode: multiply;
+  background-color: #0e0e10;
+  border: 1.5px solid rgba(0, 0, 0, 0.14);
 }
 
 html[data-theme='dark'] .apoorv-pfp-frame {
-  background-color: #2563eb;
-  border-color: #ffffff;
-}
-
-html[data-theme='dark'] .apoorv-pfp-img {
-  filter: invert(1) contrast(1.15);
-  mix-blend-mode: screen;
+  background-color: #0e0e10;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 /* Solid colour accents */
@@ -604,5 +599,17 @@ html[data-theme='dark'] .metallic-input:focus {
   .liquid-glass-cta,
   .liquid-glass-btn-subtle {
     transition: none;
+  }
+}
+
+/* Lighter blur radii on mobile prevent GPU compositing lag while scrolling. */
+@media (max-width: 767px) {
+  .liquid-glass-nav,
+  .liquid-glass-card,
+  .apple-tile,
+  .liquid-glass-cta,
+  .liquid-glass-btn-subtle {
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
   }
 }

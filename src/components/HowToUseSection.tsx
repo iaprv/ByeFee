@@ -2,7 +2,7 @@ const STEPS = [
   {
     num: '1',
     title: 'Add your plans',
-    body: 'Pick an app or free trial, type the amount, and choose the next payment date. No bank login, OTP, or card details ever needed.',
+    body: 'Tap your app, choose your plan, and say when you last paid.',
   },
   {
     num: '2',

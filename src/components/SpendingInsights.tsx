@@ -1,12 +1,10 @@
-import { AlertTriangle, Clock } from 'lucide-react';
 import { useMemo } from 'react';
 import {
-  calculateTotals,
   CurrencyCode,
-  daysUntil,
-  formatDisplayDate,
+  formatCycleLabel,
   formatMoney,
   getOccurrencesInMonth,
+  getPriceRiseInfo,
   getTodayStart,
   isSubCancelled,
   Subscription,
@@ -14,19 +12,65 @@ import {
   toAnnualAmount,
   toMonthlyAmount,
 } from '../types';
+import { RingBreakdown, type RingBreakdownSlice } from './RingBreakdown';
 
 interface SpendingInsightsProps {
   subscriptions: Subscription[];
   currency: CurrencyCode;
+  busyId: string | null;
+  onDismissPriceRise: (subId: string) => void;
 }
 
-export function SpendingInsights({ subscriptions, currency }: SpendingInsightsProps) {
+function formatCompactMoney(amount: number, currency: CurrencyCode): string {
+  if (amount <= 0) return formatMoney(0, currency);
+  const symbol =
+    currency === 'INR'
+      ? '₹'
+      : currency === 'USD'
+        ? '$'
+        : currency === 'EUR'
+          ? '€'
+          : currency === 'GBP'
+            ? '£'
+            : currency === 'CAD'
+              ? 'C$'
+              : 'A$';
+  if (amount >= 100000) {
+    return `${symbol}${(amount / 100000).toFixed(amount % 100000 === 0 ? 0 : 1)}L`;
+  }
+  if (amount >= 1000) {
+    const k = amount / 1000;
+    return `${symbol}${k >= 10 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}k`;
+  }
+  return formatMoney(amount, currency);
+}
+
+const BTN_SUBTLE =
+  'liquid-glass-btn-subtle min-h-[44px] inline-flex items-center justify-center rounded-[12px] px-3.5 py-2 text-[13px] font-medium text-black cursor-pointer disabled:opacity-60';
+
+export function SpendingInsights({
+  subscriptions,
+  currency,
+  busyId,
+  onDismissPriceRise,
+}: SpendingInsightsProps) {
   const activeSubs = useMemo(
     () => subscriptions.filter((s) => !isSubCancelled(s)),
     [subscriptions]
   );
 
-  const totals = useMemo(() => calculateTotals(subscriptions), [subscriptions]);
+  const biggestSub = useMemo(() => {
+    if (activeSubs.length === 0) return null;
+    return activeSubs.reduce((best, current) => {
+      const bestYear = toAnnualAmount(best.amount, best.billingCycle, best.billingIntervalMonths);
+      const currYear = toAnnualAmount(
+        current.amount,
+        current.billingCycle,
+        current.billingIntervalMonths
+      );
+      return currYear > bestYear ? current : best;
+    });
+  }, [activeSubs]);
 
   const monthlyTrend = useMemo(() => {
     const today = getTodayStart();
@@ -72,235 +116,187 @@ export function SpendingInsights({ subscriptions, currency }: SpendingInsightsPr
       .sort((a, b) => b.monthly - a.monthly);
   }, [activeSubs]);
 
-  // Rule-based Leak Detector: overlapping categories + free trials ending within 7 days
-  const leaks = useMemo(() => {
-    const overlaps: {
-      category: SubscriptionCategory;
-      subs: Subscription[];
-      annualTotal: number;
-    }[] = [];
-    const byCategory = new Map<SubscriptionCategory, Subscription[]>();
-    activeSubs.forEach((s) => {
-      const list = byCategory.get(s.category) ?? [];
-      list.push(s);
-      byCategory.set(s.category, list);
-    });
-    byCategory.forEach((subs, category) => {
-      if (subs.length >= 2) {
-        const annualTotal = subs.reduce(
-          (sum, s) => sum + toAnnualAmount(s.amount, s.billingCycle, s.billingIntervalMonths),
-          0
-        );
-        overlaps.push({ category, subs, annualTotal });
-      }
-    });
-    overlaps.sort((a, b) => b.annualTotal - a.annualTotal);
+  const ringSlices = useMemo<RingBreakdownSlice[]>(
+    () =>
+      categorySplit.map((row) => ({
+        id: row.category,
+        label: row.category,
+        value: row.monthly,
+        meta: `${formatMoney(row.annual, currency)}/yr`,
+        badge: row.count >= 2 ? `${row.count} plans` : undefined,
+      })),
+    [categorySplit, currency]
+  );
 
-    const trialsEndingSoon = activeSubs
-      .filter((s) => s.trial)
-      .map((sub) => ({ sub, daysLeft: daysUntil(sub.nextRenewalDate) }))
-      .filter(({ daysLeft }) => daysLeft >= 0 && daysLeft <= 7)
-      .sort((a, b) => a.daysLeft - b.daysLeft);
-
-    return { overlaps, trialsEndingSoon };
-  }, [activeSubs]);
+  const priceRiseItems = useMemo(
+    () =>
+      subscriptions
+        .map((sub) => ({ sub, info: getPriceRiseInfo(sub) }))
+        .filter(
+          (x): x is { sub: Subscription; info: NonNullable<ReturnType<typeof getPriceRiseInfo>> } =>
+            Boolean(x.info)
+        ),
+    [subscriptions]
+  );
 
   const maxTrend = Math.max(1, ...monthlyTrend.map((m) => m.amount));
-  const hasLeaks = leaks.overlaps.length > 0 || leaks.trialsEndingSoon.length > 0;
 
   return (
-    <div className="space-y-5 mt-6">
-      {/* Rule-based Leak Detector */}
-      <section
-        aria-labelledby="leak-detector-heading"
-        className="liquid-glass-card rounded-[20px] p-5 sm:p-7"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-          <div>
-            <p className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65">
-              Leak detector
-            </p>
-            <h2
-              id="leak-detector-heading"
-              className="font-display font-bold text-[20px] sm:text-[22px] text-black mt-0.5"
-            >
-              {hasLeaks ? 'Spot possible leaks before they renew' : 'No leaks detected'}
-            </h2>
-          </div>
-          <span className="text-[12px] text-black/60">
-            Overlaps &amp; trials ending in 7 days
-          </span>
-        </div>
-
-        {!hasLeaks ? (
-          <p className="text-[14px] text-black/70">
-            {activeSubs.length === 0
-              ? 'Add your subscriptions to check for overlapping categories and expiring free trials.'
-              : 'All clear — no overlapping categories and no free trials ending in the next 7 days.'}
+    <div className="liquid-glass-card rounded-[20px] p-4 sm:p-8 space-y-7 overflow-hidden">
+      {/* Biggest subscription */}
+      <div className="pb-6 border-b border-black/10">
+        <h3 className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-2">
+          Biggest subscription
+        </h3>
+        {!biggestSub ? (
+          <p className="text-[14px] text-black/75">
+            Add an active subscription to see your largest recurring cost.
           </p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {leaks.trialsEndingSoon.map(({ sub, daysLeft }) => (
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div className="min-w-0">
               <a
-                key={`trial-${sub.id}`}
-                href={`/sub/${sub.id}`}
-                className="rounded-[14px] border border-black bg-white p-4 flex items-start gap-3 hover:bg-black/[0.03] transition-colors"
+                href={`/sub/${biggestSub.id}`}
+                className="font-display font-bold text-[20px] sm:text-[22px] text-black hover:underline underline-offset-4 break-words"
               >
-                <Clock className="w-4 h-4 text-black shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold text-black">
-                    Trial ending {daysLeft === 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`} · {sub.name}
-                  </p>
-                  <p className="text-[12.5px] text-black/70 mt-0.5">
-                    Charges <span className="font-mono text-black font-medium">{formatMoney(sub.amount, currency)}</span> on{' '}
-                    <span className="font-mono text-black">{formatDisplayDate(sub.nextRenewalDate)}</span>.
-                  </p>
-                </div>
+                {biggestSub.name}
               </a>
-            ))}
-
-            {leaks.overlaps.map((group) => (
-              <div
-                key={`overlap-${group.category}`}
-                className="rounded-[14px] border border-black/25 bg-black/[0.03] p-4 flex items-start gap-3"
-              >
-                <AlertTriangle className="w-4 h-4 text-black shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold text-black">
-                    {group.subs.length} overlapping {group.category} plans
-                  </p>
-                  <p className="text-[12.5px] text-black/70 mt-0.5">
-                    {group.subs.map((s) => s.name).join(', ')} ·{' '}
-                    <span className="font-mono text-black font-medium">
-                      {formatMoney(group.annualTotal, currency)}/yr
-                    </span>
-                  </p>
-                </div>
-              </div>
-            ))}
+              <p className="text-[13px] text-black/70 mt-0.5">
+                {biggestSub.category} ·{' '}
+                {formatCycleLabel(biggestSub.billingCycle, biggestSub.billingIntervalMonths)}
+              </p>
+            </div>
+            <div className="sm:text-right">
+              <p className="font-mono font-bold text-[19px] sm:text-[21px] text-black tabular-nums">
+                {formatMoney(
+                  toAnnualAmount(
+                    biggestSub.amount,
+                    biggestSub.billingCycle,
+                    biggestSub.billingIntervalMonths
+                  ),
+                  currency
+                )}
+                <span className="font-sans text-[13px] font-medium text-black/70">/yr</span>
+              </p>
+              <p className="font-mono text-[12.5px] text-black/65 tabular-nums">
+                {formatMoney(
+                  toMonthlyAmount(
+                    biggestSub.amount,
+                    biggestSub.billingCycle,
+                    biggestSub.billingIntervalMonths
+                  ),
+                  currency
+                )}
+                /mo
+              </p>
+            </div>
           </div>
         )}
-      </section>
+      </div>
 
-      {/* Spending Insights with Side-by-Side Monthly & Annual Totals */}
-      <section
-        aria-labelledby="spending-insights-heading"
-        className="liquid-glass-card rounded-[20px] p-5 sm:p-8"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
-          <div>
-            <h2
-              id="spending-insights-heading"
-              className="font-display font-bold text-[21px] sm:text-[23px] text-black"
-            >
-              Spending insights
-            </h2>
-            <p className="text-[12px] text-black/65 mt-0.5">
-              Converted to monthly and yearly totals from your billing schedule.
-            </p>
+      {/* Category split ring chart + 6-month chart */}
+      {activeSubs.length === 0 ? (
+        <p className="text-[14px] text-black/75">
+          Add an active subscription or trial to see your category split and upcoming 6-month chart.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+          <div className="min-w-0">
+            <h3 className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-4">
+              Category split (monthly)
+            </h3>
+            <RingBreakdown
+              slices={ringSlices}
+              formatValue={(v) => formatMoney(v, currency)}
+              totalLabel="Monthly"
+              ariaLabel="Spending by category"
+            />
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-[13px]">
-            <div className="rounded-[12px] border border-black/15 bg-black/[0.03] px-3.5 py-2">
-              <span className="block text-[12px] uppercase tracking-[0.05em] text-black/60">
-                Monthly
-              </span>
-              <span className="font-mono font-bold text-[15px] text-black tabular-nums">
-                {formatMoney(totals.month, currency)}
-              </span>
-            </div>
-            <div className="rounded-[12px] border border-black/15 bg-black/[0.03] px-3.5 py-2">
-              <span className="block text-[12px] uppercase tracking-[0.05em] text-black/60">
-                Annual
-              </span>
-              <span className="font-mono font-bold text-[15px] text-black tabular-nums">
-                {formatMoney(totals.year, currency)}
-              </span>
-            </div>
-          </div>
-        </div>
 
-        {activeSubs.length === 0 ? (
-          <p className="text-[14px] text-black/70 py-4">
-            Add an active subscription or trial to see your upcoming 6-month trend and category split.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <div>
-              <h3 className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-4">
-                Upcoming 6-month schedule
-              </h3>
-              <div className="grid grid-cols-6 gap-2 sm:gap-3 items-end h-[170px] pt-6">
-                {monthlyTrend.map((point) => {
-                  const heightPct =
-                    point.amount > 0 ? Math.max(8, Math.round((point.amount / maxTrend) * 100)) : 2;
-                  return (
-                    <div
-                      key={point.label}
-                      className="flex flex-col items-center justify-end h-full gap-1.5"
-                      title={`${point.label}: ${formatMoney(point.amount, currency)}`}
-                    >
-                      <span className="font-mono text-[12px] font-medium text-black tabular-nums truncate max-w-full">
-                        {point.amount > 0 ? formatMoney(point.amount, currency) : formatMoney(0, currency)}
-                      </span>
-                      <div className="w-full flex-1 flex items-end">
-                        <div
-                          className={`w-full rounded-t-[8px] transition-all duration-300 ${
-                            point.amount > 0 ? 'bg-black' : 'bg-black/15'
-                          }`}
-                          style={{ height: `${heightPct}%` }}
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <span className="font-mono text-[12px] text-black/65 font-medium">
-                        {point.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-4">
-                Category split (monthly / annual)
-              </h3>
-              <ul className="space-y-3.5">
-                {categorySplit.map((row) => (
-                  <li key={row.category}>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] mb-1">
-                      <span className="font-medium text-black">
-                        {row.category}
-                        {row.count >= 2 && (
-                          <span className="ml-2 text-[12px] uppercase tracking-[0.04em] font-semibold border border-black/25 px-1.5 py-0.5 rounded-[5px] text-black">
-                            {row.count} plans
-                          </span>
-                        )}
-                      </span>
-                      <span className="text-black/70 tabular-nums font-mono text-[12px]">
-                        <span className="font-semibold text-black">
-                          {formatMoney(row.monthly, currency)}/mo
-                        </span>
-                        {' · '}
-                        <span>{formatMoney(row.annual, currency)}/yr</span>{' '}
-                        <span className="font-sans">({row.percent}%)</span>
-                      </span>
-                    </div>
-                    <div className="w-full h-2.5 rounded-full bg-black/10 overflow-hidden">
+          <div className="min-w-0">
+            <h3 className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-4">
+              Upcoming 6-month chart
+            </h3>
+            <div className="grid grid-cols-6 gap-1.5 sm:gap-3 items-end h-[176px] pt-4">
+              {monthlyTrend.map((point) => {
+                const heightPct =
+                  point.amount > 0 ? Math.max(8, Math.round((point.amount / maxTrend) * 100)) : 2;
+                return (
+                  <div
+                    key={point.label}
+                    className="flex flex-col items-center justify-end h-full gap-1.5 min-w-0"
+                    title={`${point.label}: ${formatMoney(point.amount, currency)}`}
+                  >
+                    <span className="font-mono text-[10.5px] sm:text-[12px] font-medium text-black tabular-nums leading-none text-center break-all">
+                      {formatCompactMoney(point.amount, currency)}
+                    </span>
+                    <div className="w-full flex-1 flex items-end">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          row.count >= 2 ? 'bg-black' : 'bg-black/75'
+                        className={`w-full rounded-t-[8px] transition-all duration-300 ${
+                          point.amount > 0 ? 'bg-black' : 'bg-black/15'
                         }`}
-                        style={{ width: `${Math.max(4, row.percent)}%` }}
+                        style={{ height: `${heightPct}%` }}
                         aria-hidden="true"
                       />
                     </div>
-                  </li>
-                ))}
-              </ul>
+                    <span className="font-mono text-[11px] sm:text-[12px] text-black/65 font-medium leading-none">
+                      {point.label}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Price changes */}
+      <div className="pt-6 border-t border-black/10">
+        <h3 className="text-[12px] uppercase tracking-[0.06em] font-semibold text-black/65 mb-3">
+          Price changes
+        </h3>
+        {priceRiseItems.length === 0 ? (
+          <p className="text-[14px] text-black/75">
+            No price changes recorded yet. Update a subscription’s price when it changes to track it here.
+          </p>
+        ) : (
+          <ul className="divide-y divide-black/15">
+            {priceRiseItems.map(({ sub, info }) => (
+              <li
+                key={sub.id}
+                role="alert"
+                className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              >
+                <p className="text-[14px] text-black min-w-0 break-words">
+                  <strong>{sub.name}:</strong>{' '}
+                  <span className="font-mono">
+                    {formatMoney(info.previousAmount, currency)} →{' '}
+                    {formatMoney(info.currentAmount, currency)}
+                  </span>{' '}
+                  (extra{' '}
+                  <strong className="font-mono">
+                    {formatMoney(info.extraPerYear, currency)}/year
+                  </strong>
+                  )
+                </p>
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
+                  <a href={`/sub/${sub.id}`} className={BTN_SUBTLE}>
+                    Review
+                  </a>
+                  <button
+                    type="button"
+                    disabled={busyId === sub.id}
+                    onClick={() => onDismissPriceRise(sub.id)}
+                    className={BTN_SUBTLE}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
-      </section>
+      </div>
     </div>
   );
 }
