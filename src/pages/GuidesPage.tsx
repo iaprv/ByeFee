@@ -1,4 +1,4 @@
-import { ArrowRight, Search, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Search, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AppShell } from '../components/AppShell';
 import {
@@ -101,13 +101,16 @@ export function GuidesPage() {
                       {guide.category}
                     </span>
                     <span
-                      className={`text-[11px] uppercase tracking-[0.04em] font-semibold px-1.5 py-0.5 rounded-[5px] ${
+                      className={`inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.04em] font-semibold px-1.5 py-0.5 rounded-[5px] ${
                         guide.verified
                           ? 'bg-black text-white'
                           : 'border border-black/20 text-black/70'
                       }`}
                     >
-                      {guide.verified ? 'Checked' : 'Not yet checked'}
+                      {guide.verified && (
+                        <BadgeCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{guide.verified ? 'Verified' : 'Not yet checked'}</span>
                     </span>
                   </div>
                   <h3 className="font-display font-bold text-[19px] tracking-[-0.02em] text-black break-words">
@@ -118,7 +121,7 @@ export function GuidesPage() {
                   </p>
                   {guide.verified && guide.lastChecked && (
                     <p className="text-[11.5px] text-black/60 mt-1">
-                      Last checked: <span className="font-mono">{guide.lastChecked}</span>
+                      Last verified: <span className="font-mono">{guide.lastChecked}</span>
                     </p>
                   )}
                 </div>

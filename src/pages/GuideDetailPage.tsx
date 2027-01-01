@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, Check, Copy, ExternalLink } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Bell, Check, Copy, ExternalLink } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../components/AppShell';
 import { useAuth } from '../context/AuthContext';
@@ -174,7 +174,12 @@ export function GuideDetailPage({ slug, onAdd }: GuideDetailPageProps) {
   return (
     <AppShell
       title={`How to cancel ${guide.name}`}
-      intro={guide.verified ? guide.note : guide.note || 'Not yet checked.'}
+      intro={
+        guide.note ||
+        (guide.verified
+          ? 'Verified against official help documentation.'
+          : 'Not yet checked.')
+      }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => goBack('/guides')} className={BTN_SUBTLE}>
@@ -182,13 +187,16 @@ export function GuideDetailPage({ slug, onAdd }: GuideDetailPageProps) {
           <span>All guides</span>
         </button>
         <span
-          className={`text-[11.5px] uppercase tracking-[0.05em] font-semibold px-2.5 py-1 rounded-full ${
+          className={`inline-flex items-center gap-1.5 text-[11.5px] uppercase tracking-[0.05em] font-semibold px-2.5 py-1 rounded-full ${
             guide.verified
               ? 'bg-black text-white'
               : 'border border-black/25 bg-white text-black'
           }`}
         >
-          {guide.verified ? 'Checked' : 'Not yet checked'}
+          {guide.verified && (
+            <BadgeCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <span>{guide.verified ? 'Verified' : 'Not yet checked'}</span>
         </span>
       </div>
 
@@ -411,7 +419,7 @@ export function GuideDetailPage({ slug, onAdd }: GuideDetailPageProps) {
 
           {guide.verified && guide.lastChecked ? (
             <p className="text-[13px] text-black/70">
-              Last checked: <span className="font-mono text-black">{guide.lastChecked}</span>
+              Last verified: <span className="font-mono text-black">{guide.lastChecked}</span>
             </p>
           ) : (
             <p className="text-[13px] font-medium text-black/75">Not yet checked</p>

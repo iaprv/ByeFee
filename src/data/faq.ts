@@ -18,7 +18,7 @@ export const BYEFEE_FAQS: FaqItem[] = [
   },
   {
     q: 'How much does ByeFee cost?',
-    a: 'ByeFee Free is ₹0 forever with no card needed. ByeFee Plus (₹49/month or ₹499/year) is planned for automated WhatsApp and email renewal alerts — it is coming soon and not on sale yet.',
+    a: 'Pricing plans and automated WhatsApp and email renewal alerts are launching soon. You can start tracking your subscriptions right now with no card needed.',
   },
   {
     q: 'Do you send email, WhatsApp, SMS, or push reminders?',

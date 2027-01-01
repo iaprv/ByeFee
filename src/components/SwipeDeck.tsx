@@ -133,9 +133,10 @@ export function SwipeDeck<T>({
     const el = containerRef.current;
     if (!el) return;
     const measure = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setSize({ width: rect.width, height: rect.height });
+      const w = el.offsetWidth || el.getBoundingClientRect().width;
+      const h = el.offsetHeight || el.getBoundingClientRect().height;
+      if (w > 0 && h > 0) {
+        setSize({ width: w, height: h });
       }
     };
     measure();

@@ -147,18 +147,18 @@ export function UpcomingSwipeDeck({
   const cardBg = isDark ? '#1c1c1c' : '#ffffff';
   const ink = isDark ? '#fafafa' : '#0a0a0a';
   const hairline = isDark ? 'rgba(250, 250, 250, 0.18)' : 'rgba(10, 10, 10, 0.18)';
-  const radius = mini ? 22 : 28;
-  const heightClass = mini ? 'h-[158px]' : compact ? 'h-[208px]' : 'h-[260px]';
+  const radius = mini ? 22 : 26;
+  const heightClass = mini ? 'h-[168px]' : compact ? 'h-[184px]' : 'h-[260px]';
 
   return (
     <div className={`w-full ${className}`}>
-      <div className={`w-full ${heightClass} pb-4`}>
+      <div className={`w-full ${heightClass} pb-6`}>
         <SwipeDeck
           items={deckItems}
           getKey={(item) => item.id}
           visibleCount={3}
           cornerRadius={radius}
-          stackOffsetY={mini ? 7 : 9}
+          stackOffsetY={mini || compact ? 7 : 9}
           compactBadges={mini || compact}
           emptyMessage="All caught up"
           emptyAction={
@@ -185,7 +185,7 @@ export function UpcomingSwipeDeck({
                 border: `0.5px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'}`,
               }}
               className={`relative w-full h-full overflow-hidden flex flex-col justify-between ${
-                mini ? 'p-3' : compact ? 'p-4' : 'p-5'
+                mini ? 'p-3' : compact ? 'p-3.5' : 'p-5'
               }`}
             >
               {/* Transparent ship artwork in the top-right corner */}
@@ -196,10 +196,10 @@ export function UpcomingSwipeDeck({
                 draggable={false}
                 decoding="async"
                 style={{
-                  width: mini ? 72 : compact ? 112 : 138,
+                  width: mini ? 72 : compact ? 92 : 138,
                   height: 'auto',
-                  right: mini ? 6 : compact ? 10 : 14,
-                  top: mini ? 6 : compact ? 8 : 10,
+                  right: mini ? 6 : compact ? 8 : 14,
+                  top: mini ? 6 : compact ? 6 : 10,
                 }}
                 className="pointer-events-none select-none absolute object-contain"
               />
@@ -216,12 +216,12 @@ export function UpcomingSwipeDeck({
                 <div className="flex items-baseline gap-1 leading-none">
                   <span
                     className={`font-display font-normal tabular-nums tracking-[-0.06em] ${
-                      mini ? 'text-[52px]' : compact ? 'text-[72px]' : 'text-[92px]'
+                      mini ? 'text-[52px]' : compact ? 'text-[60px]' : 'text-[92px]'
                     }`}
                   >
                     {item.daysLeft}
                   </span>
-                  <span className={`font-medium ${mini ? 'text-[11px]' : 'text-[14px]'}`}>
+                  <span className={`font-medium ${mini ? 'text-[11px]' : compact ? 'text-[13px]' : 'text-[14px]'}`}>
                     {item.unitLabel}
                   </span>
                 </div>
@@ -234,14 +234,14 @@ export function UpcomingSwipeDeck({
 
                 <p
                   className={`font-display font-normal tracking-[-0.03em] truncate ${
-                    mini ? 'text-[15px] pt-1.5' : compact ? 'text-[20px] pt-2' : 'text-[24px] pt-2.5'
+                    mini ? 'text-[15px] pt-1.5' : compact ? 'text-[18px] pt-1.5' : 'text-[24px] pt-2.5'
                   }`}
                 >
                   {item.title}
                 </p>
                 <p
                   className={`font-medium opacity-65 truncate ${
-                    mini ? 'text-[9.5px]' : compact ? 'text-[11.5px]' : 'text-[13px]'
+                    mini ? 'text-[9.5px]' : compact ? 'text-[11px]' : 'text-[13px]'
                   }`}
                 >
                   {item.detail}

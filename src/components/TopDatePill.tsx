@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { NAV_EVENT } from '../lib/router';
 import { formatMoney, getOccurrencesInMonth, getTodayStart } from '../types';
 import { DatePill } from './DatePill';
 import { UpcomingSwipeDeck } from './UpcomingSwipeDeck';
@@ -14,7 +15,20 @@ export function TopDatePill({ showMiniCard = false }: TopDatePillProps) {
   const [selectedDate, setSelectedDate] = useState<Date>(() => getTodayStart());
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [scrolledDown, setScrolledDown] = useState(false);
+  const [closeSignal, setCloseSignal] = useState(0);
   const currency = profile?.currency ?? 'INR';
+
+  useEffect(() => {
+    const closeOnRoute = () => setCloseSignal((n) => n + 1);
+    window.addEventListener(NAV_EVENT, closeOnRoute);
+    window.addEventListener('popstate', closeOnRoute);
+    window.addEventListener('hashchange', closeOnRoute);
+    return () => {
+      window.removeEventListener(NAV_EVENT, closeOnRoute);
+      window.removeEventListener('popstate', closeOnRoute);
+      window.removeEventListener('hashchange', closeOnRoute);
+    };
+  }, []);
 
   useEffect(() => {
     if (!showMiniCard) {
@@ -56,6 +70,7 @@ export function TopDatePill({ showMiniCard = false }: TopDatePillProps) {
         value={selectedDate}
         onChange={setSelectedDate}
         onOpenChange={setCalendarOpen}
+        closeSignal={closeSignal}
         markedDays={hasPaymentOnDay}
         keepOpenOnPick
         compactOnMobile
@@ -65,7 +80,7 @@ export function TopDatePill({ showMiniCard = false }: TopDatePillProps) {
             {dayEvents.length === 0 ? (
               <p className="text-black/65">No payments due on {formattedDay}.</p>
             ) : (
-              <ul className="space-y-1 max-h-28 overflow-y-auto">
+              <ul className="space-y-1 max-h-20 overflow-y-auto">
                 {dayEvents.map((sub) => (
                   <li key={sub.id} className="flex items-center justify-between gap-2">
                     <a

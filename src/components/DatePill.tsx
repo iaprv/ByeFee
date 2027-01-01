@@ -56,6 +56,8 @@ export interface DatePillProps {
   compactOnMobile?: boolean;
   /** Optional callback fired whenever the calendar panel opens or closes. */
   onOpenChange?: (open: boolean) => void;
+  /** Incrementing this counter closes the panel if open (e.g. after page navigation). */
+  closeSignal?: number;
   disabled?: boolean;
   className?: string;
 }
@@ -112,6 +114,7 @@ export function DatePill({
   align = 'center',
   compactOnMobile = false,
   onOpenChange,
+  closeSignal,
   disabled = false,
   className = '',
 }: DatePillProps) {
@@ -230,6 +233,17 @@ export function DatePill({
     [drain, onOpenChange, value]
   );
 
+  // Close cleanly when the host signals a route transition.
+  const prevCloseSignalRef = useRef(closeSignal);
+  useEffect(() => {
+    if (closeSignal !== undefined && closeSignal !== prevCloseSignalRef.current) {
+      prevCloseSignalRef.current = closeSignal;
+      if (isOpen) {
+        closeMenu(true);
+      }
+    }
+  }, [closeSignal, isOpen, closeMenu]);
+
   const toggle = () => {
     if (disabled) return;
     clearTimers();
@@ -289,13 +303,20 @@ export function DatePill({
     return () => ro.disconnect();
   }, [present]);
 
+  const hasBelow = Boolean(belowPanel);
+  const headerH = hasBelow ? 48 : HEADER_HEIGHT;
+  const weekdayH = hasBelow ? 22 : WEEKDAY_HEIGHT;
+  const rowH = hasBelow ? 34 : ROW_HEIGHT;
+  const padBottom = hasBelow ? 8 : PANEL_PAD_BOTTOM;
+  const discSize = hasBelow ? 30 : DISC_SIZE;
+
   const year = month.getFullYear();
   const monthIdx = month.getMonth();
   const firstDayOfMonth = useMemo(() => new Date(year, monthIdx, 1), [year, monthIdx]);
   const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
   const lead = firstDayOfMonth.getDay();
   const rows = Math.ceil((lead + daysInMonth) / 7);
-  const gridHeight = HEADER_HEIGHT + WEEKDAY_HEIGHT + rows * ROW_HEIGHT + PANEL_PAD_BOTTOM;
+  const gridHeight = headerH + weekdayH + rows * rowH + padBottom;
 
   const days = useMemo(
     () => Array.from({ length: daysInMonth }, (_, i) => new Date(year, monthIdx, i + 1)),
@@ -467,7 +488,7 @@ export function DatePill({
             transform: `translate3d(${openX}px, ${pillSize.height + JOINED_GAP}px, 0)`,
             pointerEvents: out ? 'auto' : 'none',
           }}
-          className="z-50 flex flex-col gap-2.5 max-h-[calc(100dvh-84px)] overflow-y-auto lg:overflow-visible pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="z-50 flex flex-col gap-2 max-h-[calc(100dvh-68px)] sm:max-h-[calc(100dvh-80px)] overflow-y-auto overscroll-contain pb-3"
         >
           <div
             role="dialog"
@@ -511,7 +532,7 @@ export function DatePill({
           >
             {/* Header */}
             <div
-              style={{ height: `${HEADER_HEIGHT}px` }}
+              style={{ height: `${headerH}px` }}
               className="flex items-center justify-between pl-[18px] pr-2 shrink-0"
             >
               <span
@@ -547,7 +568,7 @@ export function DatePill({
             {/* Weekday labels */}
             <div
               style={{
-                height: `${WEEKDAY_HEIGHT}px`,
+                height: `${weekdayH}px`,
                 paddingLeft: `${PANEL_PAD_X}px`,
                 paddingRight: `${PANEL_PAD_X}px`,
                 color: secondaryInk,
@@ -565,28 +586,28 @@ export function DatePill({
             {/* Day grid with single flowing circular disc */}
             <div
               style={{
-                height: `${rows * ROW_HEIGHT + PANEL_PAD_BOTTOM}px`,
+                height: `${rows * rowH + padBottom}px`,
                 paddingLeft: `${PANEL_PAD_X}px`,
                 paddingRight: `${PANEL_PAD_X}px`,
-                paddingBottom: `${PANEL_PAD_BOTTOM}px`,
+                paddingBottom: `${padBottom}px`,
               }}
               className="relative shrink-0"
             >
               <div
                 ref={gridInnerRef}
-                style={{ height: `${rows * ROW_HEIGHT}px`, minHeight: `${gridHeight - HEADER_HEIGHT - WEEKDAY_HEIGHT - PANEL_PAD_BOTTOM}px` }}
+                style={{ height: `${rows * rowH}px`, minHeight: `${gridHeight - headerH - weekdayH - padBottom}px` }}
                 className="relative w-full"
               >
                 {discCell >= 0 && (() => {
                   const colWidth = gridInnerWidth / 7;
-                  const discX = (discCell % 7) * colWidth + (colWidth - DISC_SIZE) / 2;
-                  const discY = Math.floor(discCell / 7) * ROW_HEIGHT + 2;
+                  const discX = (discCell % 7) * colWidth + (colWidth - discSize) / 2;
+                  const discY = Math.floor(discCell / 7) * rowH + (rowH - discSize) / 2;
                   return (
                     <span
                       aria-hidden="true"
                       style={{
-                        width: `${DISC_SIZE}px`,
-                        height: `${DISC_SIZE}px`,
+                        width: `${discSize}px`,
+                        height: `${discSize}px`,
                         backgroundColor: resolvedAccent,
                         transform: `translate3d(${discX.toFixed(2)}px, ${discY}px, 0)`,
                         transition: reduceMotion
@@ -623,8 +644,8 @@ export function DatePill({
                       style={{
                         left: `${(col / 7) * 100}%`,
                         width: 'calc(100% / 7)',
-                        height: `${ROW_HEIGHT}px`,
-                        transform: `translate3d(0, ${row * ROW_HEIGHT}px, 0)`,
+                        height: `${rowH}px`,
+                        transform: `translate3d(0, ${row * rowH}px, 0)`,
                         color: chosen
                           ? resolvedOnAccent
                           : !allowed
@@ -654,7 +675,7 @@ export function DatePill({
             {footer && (
               <div
                 style={{ borderTop: `1px solid ${panelBorder}` }}
-                className="px-3.5 py-2.5 text-[12.5px]"
+                className={`px-3.5 text-[12.5px] ${hasBelow ? 'py-2' : 'py-2.5'}`}
               >
                 {footer}
               </div>
