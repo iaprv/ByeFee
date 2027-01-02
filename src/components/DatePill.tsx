@@ -458,12 +458,12 @@ export function DatePill({
         }}
         className={`inline-flex items-center justify-center gap-2 font-medium cursor-pointer select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
           compactOnMobile
-            ? 'h-[40px] w-[40px] rounded-full sm:w-auto sm:min-w-[168px] sm:h-[44px] sm:px-4 sm:rounded-[18px]'
+            ? 'h-[34px] w-[34px] rounded-full sm:w-auto sm:min-w-[168px] sm:h-[44px] sm:px-4 sm:rounded-[18px]'
             : 'h-[44px] px-4 rounded-[18px]'
-        } text-[14px]`}
+        } text-[13px] sm:text-[14px]`}
       >
         <Calendar
-          className="w-[16px] h-[16px] shrink-0"
+          className="w-[14px] h-[14px] sm:w-[16px] sm:h-[16px] shrink-0"
           style={{ color: isDark ? 'rgba(255,255,255,0.78)' : 'rgba(10,10,10,0.72)' }}
           aria-hidden="true"
         />

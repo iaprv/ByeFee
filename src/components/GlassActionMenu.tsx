@@ -151,7 +151,12 @@ export function GlassActionMenu({
       }
       const steps = Math.max(items.length - 1, 1);
       const halfStep = (Math.PI / 2) / steps / 2;
-      const radius = Math.max(reach + 44, (itemSize + spacing) / 2 / Math.sin(halfStep), 148);
+      const isCompact = itemSize < 44;
+      const radius = Math.max(
+        reach + (isCompact ? 26 : 44),
+        (itemSize + spacing) / 2 / Math.sin(halfStep),
+        isCompact ? 104 : 148
+      );
       const angle = Math.PI / 2 + (Math.PI / 2) * (index / steps);
       return {
         x: Math.cos(angle) * radius,
@@ -598,7 +603,7 @@ export function GlassActionMenu({
                         ? 'transform 420ms cubic-bezier(0.22, 1.2, 0.36, 1), opacity 200ms ease'
                         : 'transform 200ms cubic-bezier(0.4, 0, 1, 1), opacity 140ms ease',
                   }}
-                  className="absolute px-3 h-[28px] inline-flex items-center justify-center text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                  className="absolute px-2.5 sm:px-3 h-[24px] sm:h-[28px] inline-flex items-center justify-center text-[11px] sm:text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
                 >
                   {item.label}
                 </button>
@@ -636,7 +641,7 @@ export function GlassActionMenu({
                 >
                   <Icon
                     aria-hidden
-                    className={`w-[20px] h-[20px] shrink-0 transition-opacity duration-200 ${
+                    className={`w-[16px] h-[16px] sm:w-[20px] sm:h-[20px] shrink-0 transition-opacity duration-200 ${
                       out ? 'opacity-100' : 'opacity-0'
                     }`}
                   />
@@ -686,11 +691,11 @@ export function GlassActionMenu({
             className="inline-flex items-center justify-center"
           >
             {confirming ? (
-              <Check className="w-[22px] h-[22px]" aria-hidden="true" />
+              <Check className="w-[18px] h-[18px] sm:w-[22px] sm:h-[22px]" aria-hidden="true" />
             ) : showOpenGlyph && reduceMotion ? (
-              <X className="w-[22px] h-[22px]" aria-hidden="true" />
+              <X className="w-[18px] h-[18px] sm:w-[22px] sm:h-[22px]" aria-hidden="true" />
             ) : (
-              <Plus className="w-[24px] h-[24px]" aria-hidden="true" />
+              <Plus className="w-[19px] h-[19px] sm:w-[24px] sm:h-[24px]" aria-hidden="true" />
             )}
           </span>
         </button>

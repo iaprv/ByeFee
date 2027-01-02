@@ -5,6 +5,7 @@ import { Footer } from './components/Footer';
 import { LogoIntro } from './components/LogoIntro';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { QuickNavFab } from './components/QuickNavFab';
 import { ThemeToggle } from './components/ThemeToggle';
 import { TopDatePill } from './components/TopDatePill';
 import { AuthProvider } from './context/AuthContext';
@@ -691,8 +692,8 @@ function AppContent() {
   };
 
   return (
-    <div className="relative min-h-[100dvh] bg-[var(--bg-page)] text-black overflow-x-clip">
-      <div className="relative z-10">
+    <div className="relative min-h-[100dvh] bg-[var(--bg-page)] text-black">
+      <div className="relative z-10 overflow-x-clip">
         <Navbar />
 
         <main className="min-h-[100dvh]">
@@ -716,6 +717,7 @@ function AppContent() {
       <TopDatePill showMiniCard={page === 'home'} />
       <ThemeToggle />
       {page === 'home' && <FeedbackMotionCard />}
+      <QuickNavFab />
       <OfflineIndicator />
       <LogoIntro />
     </div>

@@ -1292,10 +1292,10 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
           ) : dashboardSubscriptions.length === 0 ? (
             <div className="py-6 px-1 text-center space-y-5">
               <div className="space-y-1.5 max-w-md mx-auto">
-                <h3 className="font-display font-bold text-[20px] sm:text-[22px] text-black">
+                <h3 className="font-display font-bold text-[18px] sm:text-[22px] text-black">
                   Nothing here yet. Tap an app you pay for.
                 </h3>
-                <p className="text-[14px] text-black/70 leading-[1.55]">
+                <p className="text-[12.5px] sm:text-[14px] text-black/70 leading-[1.5]">
                   No sign-in needed. Your list saves right on this device.
                 </p>
               </div>
@@ -1305,7 +1305,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
                     key={appName}
                     type="button"
                     onClick={() => onAdd(appName === 'Other' ? '' : appName)}
-                    className="min-h-[44px] rounded-[12px] border border-black/20 bg-white hover:border-black px-2.5 py-2 text-[13px] font-medium text-black cursor-pointer transition-colors"
+                    className="min-h-[40px] sm:min-h-[44px] rounded-[12px] border border-black/20 bg-white hover:border-black px-2.5 py-2 text-[12.5px] sm:text-[13px] font-medium text-black cursor-pointer transition-colors"
                   >
                     {appName}
                   </button>

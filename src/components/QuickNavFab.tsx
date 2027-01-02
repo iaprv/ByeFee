@@ -1,5 +1,6 @@
 import { BookOpen, HelpCircle, Home, LayoutDashboard } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { NAV_EVENT, navigateTo } from '../lib/router';
 import { GlassActionMenu, type GlassActionMenuItem } from './GlassActionMenu';
 
@@ -17,7 +18,17 @@ function resolveCurrentPage(): 'home' | 'dashboard' | 'guides' | 'faq' | 'other'
   }
   if (hash.startsWith('#/guides') || path.startsWith('/guides')) return 'guides';
   if (hash.startsWith('#/faq') || hash === '#faq' || path.startsWith('/faq')) return 'faq';
-  if (!path || path === '/' || path === '/index.html') return 'home';
+  if (
+    hash === '#/' ||
+    hash === '#/home' ||
+    hash === '#home' ||
+    !path ||
+    path === '/' ||
+    path === '/index.html' ||
+    path === '/home'
+  ) {
+    return 'home';
+  }
   return 'other';
 }
 
@@ -85,9 +96,21 @@ export function QuickNavFab() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  return (
-    <div className="fixed bottom-[calc(max(12px,env(safe-area-inset-bottom))+2px)] right-3 sm:bottom-6 sm:right-6 z-[70]">
-      <GlassActionMenu items={items} arrangement="arc" triggerSize={isMobile ? 46 : 56} itemSize={isMobile ? 44 : 48} />
-    </div>
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      data-quick-nav-fab="true"
+      className="lg:hidden fixed bottom-[max(14px,env(safe-area-inset-bottom))] sm:bottom-6 right-2.5 sm:right-6 z-[80] pointer-events-auto"
+    >
+      <GlassActionMenu
+        items={items}
+        arrangement="arc"
+        triggerSize={isMobile ? 44 : 52}
+        itemSize={isMobile ? 38 : 44}
+        spacing={isMobile ? 12 : 16}
+      />
+    </div>,
+    document.body
   );
 }

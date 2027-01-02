@@ -64,7 +64,7 @@ export function TopDatePill({ showMiniCard = false }: TopDatePillProps) {
   const hideMiniCard = calendarOpen || scrolledDown;
 
   return (
-    <div className="fixed top-[calc(max(12px,env(safe-area-inset-top))+1px)] sm:top-[21px] left-3 sm:left-6 z-[60] flex flex-col items-start">
+    <div className="fixed top-[calc(max(10px,env(safe-area-inset-top))+1px)] sm:top-[21px] left-2.5 sm:left-6 z-[60] flex flex-col items-start">
       <DatePill
         label="Payment calendar"
         value={selectedDate}

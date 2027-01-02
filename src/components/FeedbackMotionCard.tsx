@@ -59,7 +59,7 @@ export function FeedbackMotionCard({ inline = false }: FeedbackMotionCardProps) 
       }}
       onAction={handleOpenMail}
       ariaLabel={`Send feedback to ${FEEDBACK_EMAIL}`}
-      className={inline ? 'w-[min(268px,100%)] h-[200px]' : 'w-[154px] lg:w-[174px] h-[196px] lg:h-[206px]'}
+      className={inline ? 'w-[min(238px,100%)] h-[176px]' : 'w-[154px] lg:w-[174px] h-[196px] lg:h-[206px]'}
     >
       <div className="relative flex flex-col w-full h-full">
         {/* Top section: chip, feedback note, signature */}
@@ -145,7 +145,7 @@ export function FeedbackMotionCard({ inline = false }: FeedbackMotionCardProps) 
   return (
     <div
       aria-hidden={scrolledDown}
-      className={`hidden sm:block fixed top-[104px] lg:top-[116px] right-3 sm:right-6 z-[55] transition-opacity duration-200 ${
+      className={`hidden sm:block fixed top-[78px] lg:top-[80px] right-3 sm:right-6 z-[55] transition-opacity duration-200 ${
         scrolledDown ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >

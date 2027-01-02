@@ -34,12 +34,12 @@ export function ThemeToggle() {
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-pressed={isDark}
       title={isDark ? 'Light mode' : 'Dark mode'}
-      className="fixed top-[calc(max(12px,env(safe-area-inset-top))+1px)] sm:top-[21px] right-3 sm:right-6 z-[60] h-[40px] w-[40px] sm:h-[44px] sm:w-[44px] rounded-full liquid-glass-nav inline-flex items-center justify-center cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black text-black hover:scale-[1.03] active:scale-[0.96]"
+      className="fixed top-[calc(max(10px,env(safe-area-inset-top))+1px)] sm:top-[21px] right-2.5 sm:right-6 z-[60] h-[34px] w-[34px] sm:h-[44px] sm:w-[44px] rounded-full liquid-glass-nav inline-flex items-center justify-center cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black text-black hover:scale-[1.03] active:scale-[0.96]"
     >
       {isDark ? (
-        <Sun className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px] accent-yellow-icon" aria-hidden="true" />
+        <Sun className="w-[15px] h-[15px] sm:w-[20px] sm:h-[20px] accent-yellow-icon" aria-hidden="true" />
       ) : (
-        <Moon className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px] accent-blue-icon" aria-hidden="true" />
+        <Moon className="w-[15px] h-[15px] sm:w-[20px] sm:h-[20px] accent-blue-icon" aria-hidden="true" />
       )}
     </button>
   );
