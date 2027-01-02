@@ -330,8 +330,9 @@ export async function scanSubscriptionScreenshot(
   file: File,
   onProgress?: (progress: number, status: string) => void
 ): Promise<ParsedScreenshotResult> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Please choose an image file (PNG, JPG, or WebP).');
+  const allowedOcrTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+  if (!allowedOcrTypes.has(file.type.toLowerCase())) {
+    throw new Error('Please choose an image file (PNG, JPG, WebP, or GIF).');
   }
   if (file.size > MAX_OCR_FILE_BYTES) {
     throw new Error('Image is too large (max 5 MB).');

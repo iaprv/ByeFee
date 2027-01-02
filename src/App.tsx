@@ -363,7 +363,7 @@ function AppContent() {
       ) {
         return;
       }
-      if (rawHref.startsWith('#/') || rawHref.startsWith('/')) {
+      if (rawHref.startsWith('#/') || (rawHref.startsWith('/') && !rawHref.startsWith('//'))) {
         e.preventDefault();
         navigateTo(rawHref);
       }

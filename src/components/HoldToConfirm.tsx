@@ -101,7 +101,7 @@ export function HoldToConfirm({
   const ink = style?.ink ?? DEFAULT_INK;
   const committedFill = style?.committedFill ?? fill;
   const restInk = style?.label ?? (isDark ? '#fafafa' : '#0a0a0a');
-  const showMilestones = style?.milestones ?? true;
+  const showMilestones = style?.milestones ?? false;
 
   const [reduceMotion, setReduceMotion] = useState(false);
   const [phase, setPhase] = useState<HoldToConfirmPhase>('idle');
