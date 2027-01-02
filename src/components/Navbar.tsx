@@ -1,9 +1,9 @@
-import { Menu, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { LayoutDashboard, LogOut, Menu, User, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import LinkButton from '@/components/ui/link-button';
 import { useAuth } from '../context/AuthContext';
 import { prefetchRoute } from '../lib/routePrefetch';
-import { NAV_EVENT } from '../lib/router';
+import { NAV_EVENT, navigateTo } from '../lib/router';
 import { ByeFeeLogo } from './ByeFeeLogo';
 import { GlassSegments, type GlassSegmentItem } from './GlassSegments';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -51,15 +51,17 @@ function resolveActiveNavIndex(): number {
 }
 
 export function Navbar() {
-  const { user, profile } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [activeNavIdx, setActiveNavIdx] = useState<number>(() => resolveActiveNavIndex());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const profileRef = useRef<HTMLDivElement | null>(null);
 
-  const displayFirstName =
-    (profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Account').split(
-      ' '
-    )[0];
+  const displayName =
+    profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Account';
+  const displayFirstName = displayName.split(' ')[0];
 
   useEffect(() => {
     let rafId: number | null = null;
@@ -82,6 +84,7 @@ export function Navbar() {
     const syncRoute = () => {
       setActiveNavIdx(resolveActiveNavIndex());
       setMenuOpen(false);
+      setProfileOpen(false);
     };
     window.addEventListener('hashchange', syncRoute);
     window.addEventListener('popstate', syncRoute);
@@ -94,13 +97,36 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !profileOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (profileOpen && profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [menuOpen, profileOpen]);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      setProfileOpen(false);
+      navigateTo('/');
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   return (
     <div className="sticky top-[max(12px,env(safe-area-inset-top))] sm:top-[20px] z-50 w-full pl-[56px] pr-[56px] sm:pl-[82px] sm:pr-[82px] lg:pl-[92px] lg:pr-[92px] pointer-events-none">
@@ -114,6 +140,7 @@ export function Navbar() {
             onClick={() => {
               setActiveNavIdx(-1);
               setMenuOpen(false);
+              setProfileOpen(false);
             }}
             aria-label="ByeFee Home"
             className="inline-flex items-center shrink-0 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black rounded-sm"
@@ -140,27 +167,88 @@ export function Navbar() {
               <PWAInstallButton variant="nav" />
             </span>
 
-            <LinkButton
-              href={user ? '/dashboard' : '/auth'}
-              btnText={user ? displayFirstName : 'Login'}
-              mobileText={user ? displayFirstName : 'Login'}
-              aria-label={user ? `Open dashboard (${displayFirstName})` : 'Log in to ByeFee'}
-              textColor="currentColor"
-              hoverColor="currentColor"
-              clickedColor="currentColor"
-              compact={false}
-              liquidGlass
-              onMouseEnter={() => prefetchRoute(user ? '/dashboard' : '/auth')}
-              onFocus={() => prefetchRoute(user ? '/dashboard' : '/auth')}
-              iconClassName="size-3 shrink-0"
-              className="inline-flex items-center justify-center rounded-full min-h-0 h-[30px] sm:h-[32px] px-2.5 sm:px-3.5 max-w-[82px] sm:max-w-none overflow-hidden gap-1 sm:gap-1.5 text-[11.5px] sm:text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black whitespace-nowrap"
-            />
+            {user ? (
+              <div ref={profileRef} className="relative">
+                <button
+                  type="button"
+                  aria-label={`Account menu (${displayFirstName})`}
+                  aria-expanded={profileOpen}
+                  aria-haspopup="menu"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setProfileOpen((prev) => !prev);
+                  }}
+                  className="liquid-glass-cta inline-flex items-center justify-center rounded-full min-h-0 h-[30px] sm:h-[32px] px-2.5 sm:px-3.5 max-w-[96px] sm:max-w-[140px] gap-1 sm:gap-1.5 text-[11.5px] sm:text-[12px] font-medium text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black whitespace-nowrap"
+                >
+                  <User className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{displayFirstName}</span>
+                </button>
+
+                {profileOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Account menu"
+                    className="absolute right-0 top-[calc(100%+10px)] w-[min(220px,calc(100vw-24px))] rounded-[18px] liquid-glass-card p-2 shadow-xl border border-black/12 z-50"
+                  >
+                    <div className="px-3 py-2 border-b border-black/10 mb-1 min-w-0">
+                      <p className="text-[13px] font-semibold text-black truncate">
+                        {displayName}
+                      </p>
+                      {user.email && (
+                        <p className="text-[11.5px] text-black/65 truncate mt-0.5">
+                          {user.email}
+                        </p>
+                      )}
+                    </div>
+                    <a
+                      href="/dashboard"
+                      role="menuitem"
+                      onClick={() => setProfileOpen(false)}
+                      onMouseEnter={() => prefetchRoute('/dashboard')}
+                      className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-[13.5px] font-medium text-black hover:bg-black/[0.06] transition-colors"
+                    >
+                      <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Dashboard</span>
+                    </a>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={signingOut}
+                      onClick={() => void handleSignOut()}
+                      className="w-full flex items-center gap-2 rounded-[10px] px-3 py-2 text-[13.5px] font-medium text-[#ef4444] hover:bg-[#ef4444]/[0.1] transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <LinkButton
+                href="/auth"
+                btnText="Login"
+                mobileText="Login"
+                aria-label="Log in to ByeFee"
+                textColor="currentColor"
+                hoverColor="currentColor"
+                clickedColor="currentColor"
+                compact={false}
+                liquidGlass
+                onMouseEnter={() => prefetchRoute('/auth')}
+                onFocus={() => prefetchRoute('/auth')}
+                iconClassName="size-3 shrink-0"
+                className="inline-flex items-center justify-center rounded-full min-h-0 h-[30px] sm:h-[32px] px-2.5 sm:px-3.5 max-w-[82px] sm:max-w-none overflow-hidden gap-1 sm:gap-1.5 text-[11.5px] sm:text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black whitespace-nowrap"
+              />
+            )}
 
             <button
               type="button"
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((prev) => !prev)}
+              onClick={() => {
+                setProfileOpen(false);
+                setMenuOpen((prev) => !prev);
+              }}
               className="lg:hidden inline-flex items-center justify-center w-[30px] h-[30px] sm:w-8 sm:h-8 rounded-full border border-black/15 text-black hover:bg-black/[0.06] cursor-pointer transition-colors shrink-0"
             >
               {menuOpen ? <X className="w-4 h-4" aria-hidden="true" /> : <Menu className="w-4 h-4" aria-hidden="true" />}

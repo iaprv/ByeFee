@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../components/AppShell';
+import { HoldToConfirm } from '../components/HoldToConfirm';
 import { ModalDialog } from '../components/ModalDialog';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import { useAuth } from '../context/AuthContext';
@@ -75,7 +76,6 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const [transactionRef] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   const [newPrice, setNewPrice] = useState('');
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
@@ -616,38 +616,15 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
           Edit
         </button>
 
-        {!confirmRemove ? (
-          <button
-            type="button"
-            disabled={busy}
-            className={BTN_SUBTLE}
-            onClick={() => setConfirmRemove(true)}
-          >
-            Remove
-          </button>
-        ) : (
-          <div className="inline-flex items-center gap-2 rounded-[12px] border border-black bg-white px-3 py-1.5">
-            <span className="text-[12.5px] text-black font-medium">
-              Remove {sub.name}?
-            </span>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleRemove}
-              className="text-[12.5px] font-semibold text-black underline cursor-pointer"
-            >
-              Yes
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setConfirmRemove(false)}
-              className="text-[12.5px] text-black cursor-pointer"
-            >
-              No
-            </button>
-          </div>
-        )}
+        <HoldToConfirm
+          title="Hold to remove"
+          committedTitle="Removed"
+          disabled={busy}
+          confirmDelayMs={720}
+          style={{ height: 44 }}
+          ariaLabel={`Hold to remove ${sub.name}`}
+          onConfirm={() => void handleRemove()}
+        />
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">

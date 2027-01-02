@@ -2,6 +2,7 @@ import { CalendarPlus } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../components/AppShell';
 import { GlassSegments } from '../components/GlassSegments';
+import { HoldToConfirm } from '../components/HoldToConfirm';
 import { PaymentCalendarCard } from '../components/PaymentCalendarCard';
 import { SavingsCardPanel } from '../components/SavingsCardModal';
 import { SpendingInsights } from '../components/SpendingInsights';
@@ -12,6 +13,7 @@ import { findGuideForSubscriptionName } from '../data/guides';
 import { findPlatformPlans, PLANS_DISCLAIMER, PLANS_LAST_CHECKED } from '../data/plans';
 import {
   defaultLocalReminders,
+  deleteLocalSubscription,
   dismissLocalPriceRiseAlert,
   markLocalTrialKept,
   saveLocalReminderSettings,
@@ -185,6 +187,7 @@ interface SubscriptionRowProps {
   isDuplicate: boolean;
   currentMonthKey: string;
   onToggleCancel: (subId: string, currentlyCancelled: boolean, amount: number) => void;
+  onDelete: (subId: string, name: string) => void;
   onKeepTrial: (subId: string, amount: number) => void;
   onUsageCheckIn: (subId: string, answer: 'yes' | 'no') => void;
   onRemindMe: (sub: Subscription) => void;
@@ -197,6 +200,7 @@ const SubscriptionRow = memo(function SubscriptionRow({
   isDuplicate,
   currentMonthKey,
   onToggleCancel,
+  onDelete,
   onKeepTrial,
   onUsageCheckIn,
   onRemindMe,
@@ -417,6 +421,17 @@ const SubscriptionRow = memo(function SubscriptionRow({
             I kept it
           </button>
         )}
+        <div className="col-span-2 sm:col-span-1 flex items-center sm:ml-auto">
+          <HoldToConfirm
+            title="Hold to remove"
+            committedTitle="Removed"
+            disabled={isBusy}
+            confirmDelayMs={720}
+            style={{ height: 44 }}
+            ariaLabel={`Hold to remove ${sub.name}`}
+            onConfirm={() => onDelete(sub.id, sub.name)}
+          />
+        </div>
       </div>
     </li>
   );
@@ -654,6 +669,36 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
       }
     },
     [activeSubscriptions, isLocalMode, user, refreshUserData]
+  );
+
+  const handleDeleteSubscription = useCallback(
+    async (subId: string, name: string) => {
+      if (isLocalMode || !user) {
+        try {
+          await deleteLocalSubscription(subId);
+          await refreshUserData();
+          setStatusMsg(`${name} removed from your dashboard.`);
+        } catch (err) {
+          setStatusMsg(err instanceof Error ? err.message : 'Could not remove subscription.');
+        }
+        return;
+      }
+      if (!user.emailVerified) return;
+      setBusyId(subId);
+      setStatusMsg('');
+      try {
+        const { deleteSubscription } = await import('../lib/dataService');
+        await deleteSubscription(user.uid, subId);
+        await refreshUserData();
+        setStatusMsg(`${name} removed from your dashboard.`);
+      } catch (err) {
+        console.error(err);
+        setStatusMsg('Could not remove subscription.');
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [isLocalMode, user, refreshUserData]
   );
 
   const handleKeepTrial = useCallback(
@@ -1282,6 +1327,7 @@ export function DashboardPage({ onAdd }: DashboardPageProps) {
                   isDuplicate={duplicateIds.has(sub.id)}
                   currentMonthKey={currentMonthKey}
                   onToggleCancel={handleToggleCancel}
+                  onDelete={handleDeleteSubscription}
                   onKeepTrial={handleKeepTrial}
                   onUsageCheckIn={handleUsageCheckIn}
                   onRemindMe={handleRemindMe}

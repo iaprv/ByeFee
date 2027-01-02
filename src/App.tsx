@@ -5,7 +5,6 @@ import { Footer } from './components/Footer';
 import { LogoIntro } from './components/LogoIntro';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { QuickNavFab } from './components/QuickNavFab';
 import { ThemeToggle } from './components/ThemeToggle';
 import { TopDatePill } from './components/TopDatePill';
 import { AuthProvider } from './context/AuthContext';
@@ -717,9 +716,6 @@ function AppContent() {
       <TopDatePill showMiniCard={page === 'home'} />
       <ThemeToggle />
       {page === 'home' && <FeedbackMotionCard />}
-      {!(page === 'home' || page === 'dashboard' || page === 'pricing') && (
-        <QuickNavFab />
-      )}
       <OfflineIndicator />
       <LogoIntro />
     </div>
