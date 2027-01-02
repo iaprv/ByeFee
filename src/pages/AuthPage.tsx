@@ -39,7 +39,7 @@ function friendlyAuthError(err: unknown): string {
     case 'auth/email-already-in-use':
       return 'An account with this email already exists. Try logging in instead.';
     case 'auth/weak-password':
-      return 'Password must be at least 6 characters.';
+      return 'Password must be at least 8 characters.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/popup-closed-by-user':
@@ -136,8 +136,9 @@ export function AuthPage({ onNavigate }: AuthPageProps) {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    const minPasswordLen = mode === 'register' ? 8 : 6;
+    if (password.length < minPasswordLen) {
+      setError(`Password must be at least ${minPasswordLen} characters.`);
       return;
     }
 
@@ -302,7 +303,7 @@ export function AuthPage({ onNavigate }: AuthPageProps) {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
                 autoComplete={
                   mode === 'login' ? 'current-password' : 'new-password'
                 }

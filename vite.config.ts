@@ -179,12 +179,12 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
-      allowedHosts: true as const,
+      allowedHosts: process.env.DISABLE_HMR === 'true' ? (true as const) : ['localhost', '127.0.0.1'],
     },
     preview: {
       port: 3000,
       host: '0.0.0.0',
-      allowedHosts: true as const,
+      allowedHosts: process.env.DISABLE_HMR === 'true' ? (true as const) : ['localhost', '127.0.0.1'],
     },
   };
 });

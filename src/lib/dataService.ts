@@ -28,6 +28,7 @@ import {
   UserProfile,
 } from '../types';
 import { getDb, handleFirestoreError, OperationType } from './firebase';
+import { isSafeProofDataUrl } from './localProofStore';
 
 let fsPromise: Promise<{
   db: Awaited<ReturnType<typeof getDb>>;
@@ -51,10 +52,16 @@ export const MAX_SUBSCRIPTIONS_MESSAGE =
   'You have reached the limit of 100 subscriptions. Remove one before adding another.';
 
 function makeId(prefix: string): string {
-  const random =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
-      : Math.random().toString(36).slice(2, 14);
+  let random: string;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    random = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  } else if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    random = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  } else {
+    throw new Error('Secure random generator is unavailable in this browser.');
+  }
   return `${prefix}_${Date.now()}_${random}`;
 }
 
@@ -757,6 +764,7 @@ export function saveLocalProofFile(
   name: string,
   dataUrl: string
 ): boolean {
+  if (!isSafeProofDataUrl(dataUrl)) return false;
   try {
     localStorage.setItem(getLocalProofKey(uid, subId), JSON.stringify({ name, data: dataUrl }));
     return true;
@@ -773,7 +781,7 @@ export function getLocalProofFile(
     const raw = localStorage.getItem(getLocalProofKey(uid, subId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { name?: string; data?: string };
-    if (typeof parsed.name === 'string' && typeof parsed.data === 'string') {
+    if (typeof parsed.name === 'string' && typeof parsed.data === 'string' && isSafeProofDataUrl(parsed.data)) {
       return { name: parsed.name, data: parsed.data };
     }
     return null;
@@ -904,7 +912,7 @@ export async function createSupportTicket(
   if (cleanMessage.length < 10) {
     throw new Error('Message must be at least 10 characters.');
   }
-  if (cleanEmail.length < 3) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Please enter a valid contact email address.');
   }
 
@@ -929,16 +937,22 @@ export async function createSupportTicket(
 
 export async function deleteAllUserData(uid: string): Promise<void> {
   const { db, fs } = await loadFirestore();
-  const subs = await listSubscriptions(uid);
-  for (const sub of subs) {
-    await deleteSubscription(uid, sub.id);
+  for (let pass = 0; pass < 20; pass++) {
+    const subs = await listSubscriptions(uid);
+    if (subs.length === 0) break;
+    for (const sub of subs) {
+      await deleteSubscription(uid, sub.id);
+    }
   }
-  const tickets = await listSupportTickets(uid);
-  for (const t of tickets) {
-    try {
-      await fs.deleteDoc(fs.doc(db, 'supportTickets', t.id));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `supportTickets/${t.id}`);
+  for (let pass = 0; pass < 20; pass++) {
+    const tickets = await listSupportTickets(uid);
+    if (tickets.length === 0) break;
+    for (const t of tickets) {
+      try {
+        await fs.deleteDoc(fs.doc(db, 'supportTickets', t.id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `supportTickets/${t.id}`);
+      }
     }
   }
   try {

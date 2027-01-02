@@ -18,12 +18,16 @@ export function toCleanHref(href: string): string {
   if (!href || href === '#' || href === '#home' || href === '#/home') return '/';
   if (href.startsWith('#/')) {
     const rest = href.slice(1); // starts with '/'
+    if (rest.startsWith('//')) return '/';
     return rest || '/';
   }
   if (href.startsWith('#')) {
     return `/${href}`;
   }
-  return href;
+  if (href.startsWith('/') && !href.startsWith('//')) {
+    return href;
+  }
+  return '/';
 }
 
 export function navigateTo(target: string, options?: { replace?: boolean }): void {

@@ -55,10 +55,16 @@ export function computeSubscriptionSyncKey(
 }
 
 function makeLocalId(prefix: string): string {
-  const random =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
-      : Math.random().toString(36).slice(2, 12);
+  let random: string;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    random = crypto.randomUUID().replace(/-/g, '').slice(0, 14);
+  } else if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(7);
+    crypto.getRandomValues(bytes);
+    random = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  } else {
+    throw new Error('Secure random generator is unavailable in this browser.');
+  }
   return `${prefix}_${Date.now()}_${random}`;
 }
 

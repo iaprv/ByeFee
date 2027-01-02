@@ -5,6 +5,88 @@ const LEGACY_PREFIX = 'byefee-proof-';
 
 export const MAX_LOCAL_PROOF_BYTES = 5 * 1024 * 1024; // 5 MB local-only limit
 
+export const ALLOWED_PROOF_ACCEPT =
+  '.png,.jpg,.jpeg,.webp,.gif,.pdf,.eml,.txt,image/png,image/jpeg,image/webp,image/gif,application/pdf,message/rfc822,text/plain';
+
+const ALLOWED_PROOF_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+  'message/rfc822',
+  'text/plain',
+]);
+
+const PREVIEWABLE_IMAGE_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]);
+
+const ALLOWED_PROOF_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.gif',
+  '.pdf',
+  '.eml',
+  '.txt',
+]);
+
+const BLOCKED_PROOF_MIME_TYPES = new Set([
+  'text/html',
+  'image/svg+xml',
+  'application/xhtml+xml',
+  'text/javascript',
+  'application/javascript',
+  'application/xml',
+  'text/xml',
+]);
+
+function getFileExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+  if (dot < 0) return '';
+  return name.slice(dot).toLowerCase();
+}
+
+export function isAllowedProofFile(file: { name: string; type: string }): boolean {
+  const ext = getFileExtension(file.name || '');
+  const mime = (file.type || '').trim().toLowerCase();
+  if (mime && BLOCKED_PROOF_MIME_TYPES.has(mime)) return false;
+  if (mime) {
+    if (!ALLOWED_PROOF_MIME_TYPES.has(mime)) return false;
+    return !ext || ALLOWED_PROOF_EXTENSIONS.has(ext);
+  }
+  return ALLOWED_PROOF_EXTENSIONS.has(ext);
+}
+
+export function isSafeProofDataUrl(dataUrl: string): boolean {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return false;
+  const match = /^data:([a-zA-Z0-9.+/-]*)(;[a-zA-Z0-9=._-]+)*,/.exec(dataUrl);
+  if (!match) return false;
+  const mime = (match[1] || '').toLowerCase();
+  if (mime && BLOCKED_PROOF_MIME_TYPES.has(mime)) return false;
+  return (
+    mime === '' ||
+    mime === 'application/octet-stream' ||
+    ALLOWED_PROOF_MIME_TYPES.has(mime)
+  );
+}
+
+export function isPreviewableProofImage(record: { type: string; dataUrl: string }): boolean {
+  const mime = (record.type || '').trim().toLowerCase();
+  if (!PREVIEWABLE_IMAGE_MIMES.has(mime)) return false;
+  return (
+    record.dataUrl.startsWith('data:image/png;') ||
+    record.dataUrl.startsWith('data:image/jpeg;') ||
+    record.dataUrl.startsWith('data:image/webp;') ||
+    record.dataUrl.startsWith('data:image/gif;')
+  );
+}
+
 export interface DeviceProofRecord {
   key: string;
   name: string;
@@ -41,6 +123,9 @@ export async function saveDeviceProof(
   subId: string,
   input: { name: string; type: string; size: number; savedOn: string; dataUrl: string }
 ): Promise<boolean> {
+  if (!isSafeProofDataUrl(input.dataUrl)) {
+    return false;
+  }
   const key = makeKey(uid, subId);
   const record: DeviceProofRecord = {
     key,
@@ -95,7 +180,7 @@ export async function getDeviceProof(
       req.onerror = () => reject(req.error);
     });
     db.close();
-    if (record && record.dataUrl && record.name) return record;
+    if (record && record.dataUrl && record.name && isSafeProofDataUrl(record.dataUrl)) return record;
   } catch {
     // Fall back to localStorage below
   }
@@ -105,7 +190,7 @@ export async function getDeviceProof(
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<DeviceProofRecord> & { data?: string };
     const dataUrl = typeof parsed.dataUrl === 'string' ? parsed.dataUrl : parsed.data;
-    if (typeof parsed.name === 'string' && typeof dataUrl === 'string') {
+    if (typeof parsed.name === 'string' && typeof dataUrl === 'string' && isSafeProofDataUrl(dataUrl)) {
       return {
         key,
         name: parsed.name,

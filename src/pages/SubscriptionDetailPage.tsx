@@ -17,10 +17,14 @@ import {
   updateLocalSubscriptionPrice,
 } from '../lib/localDataService';
 import {
+  ALLOWED_PROOF_ACCEPT,
   deleteDeviceProof,
   DeviceProofRecord,
   formatFileSize,
   getDeviceProof,
+  isAllowedProofFile,
+  isPreviewableProofImage,
+  isSafeProofDataUrl,
   MAX_LOCAL_PROOF_BYTES,
   saveDeviceProof,
 } from '../lib/localProofStore';
@@ -262,6 +266,11 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!isAllowedProofFile(file)) {
+      setProofStatus('Only PNG, JPG, WebP, GIF, PDF, EML, or TXT files are allowed.');
+      e.target.value = '';
+      return;
+    }
     if (file.size > MAX_LOCAL_PROOF_BYTES) {
       setProofStatus('Choose a file under 5 MB. Proofs stay strictly on this device.');
       e.target.value = '';
@@ -685,7 +694,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
             Save a cancellation screenshot, PDF, or email (under 5 MB)
             <input
               type="file"
-              accept="image/*,.pdf,.eml,.txt"
+              accept={ALLOWED_PROOF_ACCEPT}
               onChange={handleFileChange}
               className={INPUT_CLASS}
             />
@@ -706,7 +715,7 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
                   ) : ''}
                 </p>
               </div>
-              {localProof.type.startsWith('image/') && (
+              {isPreviewableProofImage(localProof) && (
                 <img
                   src={localProof.dataUrl}
                   alt={`Saved cancellation proof: ${localProof.name}`}
@@ -716,13 +725,15 @@ export function SubscriptionDetailPage({ id }: SubscriptionDetailPageProps) {
                 />
               )}
               <div className="flex flex-wrap gap-2">
-                <a
-                  href={localProof.dataUrl}
-                  download={localProof.name}
-                  className={BTN_SUBTLE}
-                >
-                  Download copy
-                </a>
+                {isSafeProofDataUrl(localProof.dataUrl) && (
+                  <a
+                    href={localProof.dataUrl}
+                    download={localProof.name}
+                    className={BTN_SUBTLE}
+                  >
+                    Download copy
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => void handleRemoveProof()}

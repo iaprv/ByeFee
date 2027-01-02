@@ -1,20 +1,37 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# ByeFee
 
-# Run and deploy your AI Studio app
+ByeFee helps users track subscriptions and free trials, review upcoming renewals and cancel-by dates, export calendar reminders, and store cancellation proof files locally on their device.
 
-This contains everything you need to run your app locally.
+## Tech Stack
 
-View your app in AI Studio: https://ai.studio/apps/b789bce7-fc40-47f3-9cc5-e171dd36e152
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, PWA (`vite-plugin-pwa`)
+- **Cloud Sync (Optional):** Firebase Authentication & Cloud Firestore (rules in `firestore.rules`)
+- **Local OCR:** Tesseract.js (runs in the browser)
 
-## Run Locally
+## Local Development
 
-**Prerequisites:**  Node.js
-
+**Prerequisites:** Node.js (v20+ recommended) and npm.
 
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+   ```bash
+   npm ci
+   ```
+   (Use `npm install` only when intentionally updating dependencies.)
+2. Run the app locally:
+   ```bash
+   npm run dev
+   ```
+3. Build for production:
+   ```bash
+   npm run build
+   ```
+
+No `GEMINI_API_KEY` or server-side secret is required for ByeFee. Firebase Web configuration is read from `firebase-applet-config.json`; restrict your Firebase Web API key by HTTP referrer and enabled APIs in Google Cloud Console.
+
+## Security & Quality Checks
+
+- **Type-check:** `npm run lint`
+- **Firestore rules lint:** `npx eslint firestore.rules`
+- **Dependency vulnerability check:** `npm audit --audit-level=high`
+- **Automated CI checks:** `.github/workflows/security.yml` runs secret scanning (Gitleaks), dependency auditing, Firestore rules linting, type-checking, and production build checks.
+- **Automated dependency updates:** `.github/dependabot.yml` checks npm packages and GitHub Actions weekly.

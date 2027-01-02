@@ -25,6 +25,12 @@ service cloud.firestore {
     function isOptionalMonthKey(m) {
       return m is string && (m.size() == 0 || (m.size() == 7 && m.matches('^\\d{4}-(0[1-9]|1[0-2])$')));
     }
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 160 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+    function isSafeOptionalUrl(url) {
+      return url is string && url.size() <= 240 && (url.size() == 0 || url.matches('^https?://[^\\s]+$'));
+    }
 
     // Entity validation blueprints
     function isValidUserProfile(data, userId) {
@@ -32,7 +38,7 @@ service cloud.firestore {
         && data.keys().hasOnly(['uid', 'displayName', 'email', 'currency', 'monthlyBudget', 'createdAt', 'updatedAt'])
         && data.uid is string && data.uid == userId && data.uid == request.auth.uid
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidEmail(data.email)
         && data.currency in ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD']
         && data.monthlyBudget is number && data.monthlyBudget >= 0 && data.monthlyBudget <= 1000000
         && data.createdAt is timestamp
@@ -53,7 +59,7 @@ service cloud.firestore {
         && data.inAppEnabled is bool
         && data.daysBefore in [1, 3, 7, 14]
         && data.leadDays is list && data.leadDays.size() <= 4
-        && (data.leadDays.size() == 0 || data.leadDays[0] is number)
+        && data.leadDays.hasOnly([1, 3, 7, 14])
         && data.hinglish is bool
         && isOptionalIsoDate(data.lastCheckup)
         && data.priceHikeAlerts is bool
@@ -96,7 +102,7 @@ service cloud.firestore {
         && data.plan in ['keep', 'cancel']
         && data.cancelledOn is string && data.cancelledOn.size() <= 40
         && data.paymentMethod is string && data.paymentMethod.size() <= 60
-        && data.vendorUrl is string && data.vendorUrl.size() <= 240
+        && isSafeOptionalUrl(data.vendorUrl)
         && data.cancelSteps is string && data.cancelSteps.size() <= 1200
         && data.notes is string && data.notes.size() <= 800
         && data.proofRef is string && data.proofRef.size() <= 240
@@ -131,7 +137,7 @@ service cloud.firestore {
         && data.type in ['help', 'contact', 'complaint']
         && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120
         && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
-        && data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 160
+        && isValidEmail(data.contactEmail)
         && data.status in ['open', 'in_review', 'resolved']
         && data.createdAt is timestamp;
     }
@@ -143,6 +149,7 @@ service cloud.firestore {
         && isOwner(userId)
         && isVerified()
         && isValidUserProfile(incoming(), userId)
+        && (!('email' in request.auth.token) || incoming().email == request.auth.token.email)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)

@@ -5,28 +5,12 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 let dbPromise: Promise<Firestore> | null = null;
-let connectionTested = false;
-
-async function testConnection(db: Firestore): Promise<void> {
-  if (connectionTested) return;
-  connectionTested = true;
-  try {
-    const { doc, getDoc } = await import('firebase/firestore/lite');
-    await getDoc(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
-  }
-}
 
 export function getDb(): Promise<Firestore> {
   if (!dbPromise) {
-    dbPromise = import('firebase/firestore/lite').then(({ getFirestore }) => {
-      const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-      void testConnection(db);
-      return db;
-    });
+    dbPromise = import('firebase/firestore/lite').then(({ getFirestore }) =>
+      getFirestore(app, firebaseConfig.firestoreDatabaseId)
+    );
   }
   return dbPromise;
 }
@@ -48,15 +32,8 @@ export interface FirestoreErrorInfo {
   operationType: OperationType;
   path: string | null;
   authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
+    isAuthenticated: boolean;
+    emailVerified: boolean;
   };
 }
 
@@ -68,16 +45,8 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
+      isAuthenticated: Boolean(auth.currentUser),
+      emailVerified: Boolean(auth.currentUser?.emailVerified),
     },
     operationType,
     path,
